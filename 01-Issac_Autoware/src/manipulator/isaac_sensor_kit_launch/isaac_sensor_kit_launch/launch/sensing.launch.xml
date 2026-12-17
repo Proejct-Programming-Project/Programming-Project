@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Isaac sensor kit 센싱 (tier4_sensing_launch 가 sensor_model 이름으로 부른다): LiDAR 전처리와 차량 속도 변환 -->
+<launch>
+  <!--
+    CARLA kit 과 같은 구조다. 드라이버 자리 (/sensing/lidar/top/pointcloud_before_sync) 에는 autoware_isaac_interface 의
+    lidar_converter 가 Isaac 점군을 PointXYZIRC (lidar_deskew true 면 PointXYZIRCAEDT) 로 바꿔 낸다. IMU 는 isaac_interface 가
+    /sensing/imu/imu_data 로 바로 낸다.
+    tier4_sensing_launch 가 넘기는 launch_driver·vehicle_mirror_param_file 은 쓰지 않는다 (드라이버 없음, Ridgeback 은 미러 없음).
+    lidar_deskew 는 tier4_sensing_launch 가 넘기지 않으므로 상위 런치 (autoware_isaac_interface.launch.xml) 의 설정 값을 그대로 읽는다.
+  -->
+  <arg name="pointcloud_container_name" default="pointcloud_container"/>
+  <arg name="lidar_deskew" default="false" description="distortion_corrector 로 스캔 왜곡 보정 (lidar_converter per_point_time 과 짝)"/>
+
+  <group>
+    <push-ros-namespace namespace="lidar"/>
+    <include file="$(find-pkg-share isaac_sensor_kit_launch)/launch/pointcloud_preprocessor.launch.py">
+      <arg name="use_intra_process" value="true"/>
+      <arg name="pointcloud_container_name" value="$(var pointcloud_container_name)"/>
+      <arg name="use_distortion_corrector" value="$(var lidar_deskew)"/>
+    </include>
+  </group>
+
+  <include file="$(find-pkg-share autoware_vehicle_velocity_converter)/launch/vehicle_velocity_converter.launch.xml">
+    <arg name="input_vehicle_velocity_topic" value="/vehicle/status/velocity_status"/>
+    <arg name="output_twist_with_covariance" value="/sensing/vehicle_velocity_converter/twist_with_covariance"/>
+  </include>
+</launch>

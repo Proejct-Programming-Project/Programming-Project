@@ -1,0 +1,46 @@
+# make_freespace_map 설계 입력: Isaac 병원 공간 제약 (parking_lot + hybrid A*) 지도. 경로의 ~ 는 도구가 펼친다
+# 근거: ~/Jazzy/Isaac/plans/2026-10-21-freespace-loc.md (P2), 시제품 결과 직사각형 295·영역 920.8 m²·B5 여섯 구간 6/6
+occupancy_pcd: ~/Jazzy/Autoware/maps/hospital/pointcloud_map.pcd  # 충돌 형상 점유. 장애물 obstacle_z, 천장 indoor.ceiling_z
+lidar_pcd: ~/Jazzy/Autoware/maps/hospital_lidar/pointcloud_map_for_osm.pcd  # LiDAR 장애물 (점유에 없는 칸을 더 막는다)
+pointcloud_map: ~/Jazzy/Autoware/maps/hospital_lidar_vis_x4/pointcloud_map.pcd  # 측위 지도. 출력 폴더에 상대 symlink 로 건다 (L4 처방 지도 = make_loc_map 보이는 면 ×4, config/locmap/hospital_locmap.yaml)
+out_dir: ~/Jazzy/Autoware/maps/hospital_freespace
+obstacle_z: [0.0, 1.8]  # make_lanelet_map OCC_OBSTACLE_Z 와 같다
+lidar_obstacle_z: [0.1, 1.8]
+indoor: {ceiling_z: [2.5, 3.6], closing_kernel: 5, closing_iterations: 2}  # 천장 칸을 닫힘해 건물 안을 만든다
+region:
+  seed: [0.0, 0.0]  # 출발점
+  reach: 0.6  # 원판 반경 = 로봇 반폭 0.3965 + vehicle_shape_margin 0.4 / 2 (A* 2D 휴리스틱이 갈 수 있는 곳, astar_search.cpp:245)
+  exclude_boxes: []  # [xmin, ymin, xmax, ymax] 를 장애물로 본다 (문틈·벽감을 막을 때)
+  must_exclude_points: {lobbyN: [2.55, 4.15], ctop: [-11.95, 14.05], Rroom: [23.75, 19.75], Lmid: [-45.55, 9.05], roomY: [-2.0, 5.2]}  # 병실·곁방 대표점
+costmap: {resolution: 0.2, length: 70.0}  # 패치한 costmap_generator.param.yaml 과 같아야 한다 (도구가 확인)
+inflate: 0.002  # 직사각형 변을 2 mm 키운다 (G5·G6 이 두 직사각형 공유 변 위라 Autoware within 이 거짓이 되는 것을 막는다)
+dummy_lanelet: {id: 9100000, x: [-2.0, 2.0], y: -8.0, width: 1.0}  # route 용 더미 road lanelet, 건물 밖 남쪽
+limits:
+  goal_lanelet_distance_min: 3.0  # 출발·goal 과 더미 lanelet 의 거리 하한 [m]
+  stop_error_grid: {lon: [-0.3, 0.3, 0.1], lat: [-0.15, 0.15, 0.15], yaw_deg: [-5.0, 5.0, 2.5]}  # [최소, 최대, 간격], goal 좌표계. 다음 구간 출발이 유효해야 하는 정차 오차
+  clearance_lower_bound_min: 0.10  # drive_test 간격 하한 (베이스+접은 팔 상자 3D, 칸 반대각선 0.087 m 뺌)
+  chain_curvature_signed_max: 0.9  # validator 문턱 1.0, 재현이 차선 실측보다 약 15% 크다
+  e_plan_max_m: 0.25  # 계획 끝점 − goal 거리 상한 (forward 탐색은 goal 범위 절반 종 ±0.5·횡 ±0.25 m 안이면 성공해 B5′ 도착 0.30 m 와 어긋날 수 있다. backward 는 0)
+  e_plan_yaw_max_deg: 3.0  # 계획 끝점 yaw 상한. forward 의 goal 판정 (angle_goal_range 6° 의 절반) 과 같아 확인용이다 (backward 는 0)
+  start_offset_lat_max_m: 0.10  # 계획 첫 점이 출발 자세 옆으로 떨어진 거리 상한. backward 탐색은 goal 창 (lateral_goal_range 0.2 의 절반) 을 출발 쪽에 적용하고, 로봇은 옆으로 못 가므로 이 어긋남이 B5′ 계획 횡 0.15 m 에 그대로 들어간다
+  window_spare_min: 1.0  # [m] costmap 창 (축마다 length/2) 에 남겨 둘 여유
+  narrow_passage_extra: 0.10  # 계획 경로 간격 하한이 전체 최소 + 이 값 이하인 곳을 좁은 통로로 본다
+  narrow_passage_half_length: 1.5  # 좁은 통로 상자는 문턱 이하 연속 구간을 경로를 따라 앞뒤 이 길이만큼 넓혀 덮는다 [m]
+perturbed_starts:  # --check-legs 의 흔든 출발 (goal 좌표계 종 m, 횡 m, yaw deg), B5 정차 +0.11~0.14 m 근처
+  - [0.12, 0.0, 0.0]
+  - [0.12, 0.06, 2.5]
+  - [0.12, -0.06, -2.5]
+  - [0.0, 0.06, -2.5]
+  - [0.2, -0.06, 2.5]
+  - [-0.1, 0.0, 0.0]
+  - [0.12, 0.1, 0.0]
+  - [0.12, -0.1, 0.0]
+start: [0.0, 0.0, 0.0]  # [x, y, yaw deg]
+goals:  # B5 와 같은 goal (차선 B5 와 비교). zone 은 사용자 결정 (복도·홀·날개, 병실 제외) 확인용
+  G1: {pose: [3.83, 0.0, 0.0], zone: hall}  # 로비 동쪽
+  G2: {pose: [8.05, 5.13, 90.0], zone: hall}  # 오른쪽 홀
+  G3: {pose: [-7.5, 10.25, 180.0], zone: corridor}  # 중앙 복도 동쪽
+  G4: {pose: [-24.69, 10.4, 180.0], zone: hall}  # 왼쪽 홀
+  G5: {pose: [-16.5, 4.2, 0.0], zone: corridor}  # 남쪽 복도
+  G6: {pose: [-6.43, 3.2, 0.0], zone: hall}  # 로비 북쪽 띠
+route: [G2, G3, G4, G5, G6, G1]

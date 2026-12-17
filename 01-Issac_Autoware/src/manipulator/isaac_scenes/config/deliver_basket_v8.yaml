@@ -1,0 +1,78 @@
+# v8 판 (2026-12-09 잡기 성능 강화, 계획 abstract-wondering-boot.md v8): deliver_basket_v4.yaml 의 사본에 정책을 v8 로, 손가락 힘을 20 N 으로 바꾸고 (policy.finger_force) 넘겨받기 창 (takeover) 은 M9 HOLD 탐침으로 정했다. 기본 설정은 그대로 둔다
+# 바구니 운반 시나리오: 약국에서 큐브 3개를 데크 바구니에 싣고 약국 → 입원실 C → B → A → 약국 한 바퀴 돌며 꺼내 놓는다 (deliver_pharmacy.yaml 복사 + basket·tour·slot)
+rooms_json: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/site/rooms.json  # 탁자 기하 (site_interior tables, station 이름으로 찾음)
+stations:  # 정거장 = goal_web 지점 + 탁자. pose 는 지점 자리와 들어올 때 yaw (방 지도 place_links 도착 yaw, 정거장 시험 출발 자세)
+  pharmacy: { place: 약국, pose: [218.0, 70.0, -90.0] }
+  ward_a: { place: 입원실 A, pose: [144.0, 81.0, 0.0] }
+  ward_b: { place: 입원실 B, pose: [128.0, 81.0, 0.0] }
+  ward_c: { place: 입원실 C, pose: [112.0, 81.0, 180.0] }
+root: pharmacy  # 가상 관절 뿌리 = 이 정거장 가운데 도킹 자세 (집기는 여기서만 하고, 팔 쓰는 동안 베이스 마찰 0.1 이 관절 변위에 비례)
+spawn: [218.0, 70.0, -90.0]  # 시작 자세 (약국 지점)
+dock: # 도킹 (장면 앱이 정답 자세로 한다. 정밀 도킹 센서 가정)
+  gap: 0.05  # [m] 탁자 앞변과 차체 가장 앞 모서리 (학습 정의)
+  v_max: 0.5  # [m/s]
+  a_max: 0.3  # [m/s²]
+  v_slow: 0.05  # [m/s] 마지막 slow_dist 는 이 속도 이하
+  slow_dist: 0.15  # [m]
+  w_max: 0.5  # [rad/s]
+  alpha_max: 1.0  # [rad/s²]
+  force_xy: 2000.0  # [N] 도킹 중 x·y 구동 힘 한계 (주행 1e5)
+  lateral_keep: 0.08  # [m] 놓기 도킹은 도착한 옆 자리를 이 범위에서 그대로 쓴다 (뿌리에서 먼 관절의 작은 옆 보정이 붙음, N6 smoke)
+cubes: # 약국 탁자 위 자리 (탁자 좌표 옆 [m], 앞변에서 0.3 m 안쪽이 명목), 태그 id
+  - { tag: 0, station: pharmacy, lateral: -0.6 }
+  - { tag: 1, station: pharmacy, lateral: 0.0 }
+  - { tag: 2, station: pharmacy, lateral: 0.6 }
+cube_jitter: { radius: [0.45, 0.55], bearing_deg: 15.0, yaw_deg: 45.0, drop: 0.005 }  # 도킹 자세 panda_link0 기준 (P0 미션 분포)
+place: { radius: 0.50, clearance: 0.015, pre_up: 0.10 }  # 놓기 목표 = 도킹 자세 link0 앞 radius, 큐브 밑면 = 윗면 + clearance, 위 자세 = + pre_up
+carry_q: [0.0, -1.12, 0.0, -1.84, 0.0, 0.80, 0.741]  # 운반 자세 (logs/deliver/n3/choose_carry.py: 외형 여유 0.031 m, 큐브 밑면 0.939 m, READY 와 최대 0.462 rad)
+takeover: # 넘겨받기·쥠 확인 문턱 (v8 M9 HOLD trace 20회 logs/deliver/v8/hold, hold_thresholds.py 제안 + v5 계획 규칙, 12-09)
+  # v8 은 정해진 동작이 20 N 으로 계속 쥐고, 옮기는 동안 손가락이 한쪽으로 쏠린다 (쥔 step 0.5–99.5% 0.0075–0.0400 m, 속도 중앙값 0.011 m/s).
+  # 그래서 접촉 창이 넓고 '정지' 조건은 0.8% 만 서서 끈다 (규칙 cond_rate_held < 0.5 → 1.0). 큐브–손끝 거리는 쥔 동안 최대 17.6 mm 다
+  finger_lo: 0.007  # [m] 손가락 관절 (반쪽) 접촉 창 (쥔 step 0.5–99.5% ± 0.5 mm)
+  finger_hi: 0.0405
+  finger_v: 1.0  # [m/s] 사실상 끔 (위 설명)
+  still_steps: 2  # 창 안 + 들림 + 거리 조건이 이만큼 이어지면 넘겨받는다
+  grip_max_dist: 0.040  # [m] 큐브 가운데 – 손끝 (넘겨받기·쥠 확인). 규칙 max(제안 0.0206, 0.040). 떨어지면 50 mm 넘음
+  grip_force: 20.0  # [N] 넘겨받은 뒤 손가락 힘 한계 (목표 0). v4 값. 정책 손가락도 20 N (policy.finger_force) 이라 쥐기 탐침의 zero·soft 가 같아 탐침 없이 정했다 (12-09 M9)
+station: { takeover_timeout_s: 3.0, pick_timeout_s: 30.0, grip_s: 0.5, release_s: 0.5, retries: 1, min_gap: 0.03, pos_tol: 0.002, yaw_tol_deg: 0.1 }  # 도킹 허용치는 판정 기준 (5 mm·0.3°) 보다 조인다 (smoke 4.9 mm·0.29°)
+deliveries: # 차례 (큐브 번호 → 정거장)
+  - { cube: 0, to: ward_a, slot: L1 }
+  - { cube: 1, to: ward_b, slot: L2 }
+  - { cube: 2, to: ward_c, slot: R }
+policy:
+  npz: ~/Jazzy/Isaac/logs/pick/policy/v8_v4d_s1_model7995.npz  # 잡기 강화 v8 (2026-12-09, v4d 가중치가 접근하고 손끝–큐브 20 cm 안이면 정해진 동작이 쥐고 든다, npz 에 handoff_cfg·finger_gains 70 N 적힘)
+  gripper_hysteresis: 1.0  # v4b 이후 정책은 히스테리시스 그리퍼로 학습했다 (pick_policy.Gripper, npz 에도 적힘)
+  finger_force: 20.0  # [N] 장면 앱 손가락 effort (npz 의 70 N 을 덮는다). 장면 물리 (dt 1/60 s) 에서 70 N 으로 계속 닫으면 손가락이 큐브로 파고든다 (12-09 M9 배치 0/12, 0.3 s 에 48 → 35 mm). 사용자 결정 '장면만 20 N'
+  steps: 359
+perception:
+  marker_detect: ~/Jazzy/Isaac/franka_mm_lab/source/franka_mm/franka_mm/perception_core/marker_detect.py
+  tag_dir: ~/Jazzy/Isaac/logs/pick/assets  # tag36h11_<id>.png (없으면 만든다)
+tour: [pharmacy, ward_c, ward_b, ward_a, pharmacy]  # 싣는 곳 → 내려놓는 곳들 → 돌아옴 (goal_web 지점)
+basket:  # 데크 바구니 (base_link 기준 [m]). 통 = x 방향 한 줄 칸, 상자는 pick/basket.py Layout 이 만든다 (/World/Robot/base_link/Basket)
+  floor: [0.288, 0.006]  # 바닥판 밑면 z, 두께. 데크 윗판 충돌체 (convexDecomposition) 의 실제 받침면이 z 0.2903 이라 그보다 위에 둔다 (탐침 u4_z)
+  wall: { height: 0.030, thick: 0.008 }  # 바닥판 윗면 위 높이 (큐브 무게중심 0.024 보다 높게), 두께 (벽·칸막이)
+  inner: 0.120  # 칸 안쪽 한 변 (큐브 0.048 + 싣기 오차 ±36 mm)
+  tubs:  # 통마다 칸 가운데 y, x (이웃 칸 간격 = inner + thick), 칸 이름
+    left: { y: 0.300, x: [0.010, 0.138], slots: [L1, L2] }  # 후보 (y 0.28, x −0.010) 에서 U3 규칙 (1 cm 격자) 으로 옮김
+    right: { y: -0.280, x: [0.060], slots: [R] }
+  color: [0.42, 0.30, 0.18]
+  physx: { contact_offset: 0.02, rest_offset: 0.0 }  # 즉시 정지 때 큐브가 한 step 13 mm 움직이고 CCD 는 꺼져 있다
+  grasp: { finger_clear: 0.006, up: 0.10, yaw_max_deg: 22.0, nominal_max: 0.039, tilt_max_deg: 10.0, z_tol: 0.005 }  # 꺼내기. yaw 거름 22° (격자 경계 20° 가 가라앉으며 넘음, 이웃은 정확 검사가 지킴)
+  load: { finger_clear: 0.006, drop_min: 0.004, drop_max: 0.040, up: 0.10, tilt_max_deg: 50.0 }  # 싣기. 손 안 기울기 50° 까지 (정책이 윗모서리를 잡아 큐브가 닫는 축 둘레로 돌며 평형 45° 로 간다, u5_smoke_tour1c 41.8°·33.3°)
+  margins: { mast: 0.03, lidar: 0.03, deck: 0.01, arm_base: 0.02, cubes: 0.02, walls: 0.01, finger_wall: 0.005, cube_wall: 0.003, joint: 0.05 }
+  times: { move: 2.5, down: 1.5, up: 1.0, v_max: 0.6 }  # [s] 팔 단계 시간 (경로가 길면 관절마다 평균 v_max [rad/s] 로 늘림)
+  carry_tilt_max_deg: 15.0  # 큐브를 쥔 경로의 손 기울기 상한 (20 N 으로 윗모서리만 잡아 기울면 빠진다, u5_smoke_tour1b)
+  check: { tilt_deg: 10.0, z_tol: 0.005, tol: 0.001 }  # 칸 안 판정 (감시·싣기 끝)
+  slots:  # 칸별 IK seed·경유점 (U3 오프라인 확정 logs/deliver/basket/u3_run9_tilt, 쥔 경로 손 기울기 15° 이하, 516 조합 통과, 마스트·LiDAR 최소 3.7 cm)
+    L1:
+      seed: [0.81453, -1.71280, 1.45302, -2.53646, 1.55571, 1.38674, 2.21209]
+      via_stow: [[0.73214, -1.62909, 1.17345, -2.44182, 1.29753, 1.27305, 2.18781]]
+      via_carry: [[0.81453, -1.12000, 0.00000, -1.84000, 0.00000, 0.80000, 0.74100], [0.73214, -1.62909, 1.17345, -2.44182, 1.29753, 1.27305, 2.18781]]
+    L2:
+      seed: [0.75767, -1.71280, 1.45383, -2.76932, 1.51387, 1.39580, 1.91869]
+      via_stow: [[0.52796, -1.44496, 0.79518, -2.36638, 0.88133, 1.16309, 1.88893]]
+      via_carry: [[0.75767, -1.12000, 0.00000, -1.84000, 0.00000, 0.80000, 0.74100], [0.64977, -1.65540, 1.10780, -2.65855, 1.19198, 1.28540, 1.88309]]
+    R:
+      seed: [-0.88800, -1.71280, -1.45491, -2.68491, -1.53005, 1.39188, -0.56391]
+      via_stow: [[-0.67476, -1.43519, -0.83824, -2.29933, -0.93643, 1.15446, -0.54108]]
+      via_carry: [[-0.88800, -1.12000, 0.00000, -1.84000, 0.00000, 0.80000, 0.74100], [-0.79132, -1.64454, -1.13542, -2.58110, -1.23354, 1.28075, -0.53301]]

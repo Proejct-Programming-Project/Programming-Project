@@ -1,0 +1,87 @@
+# Nav2 controller_server (Rotation Shim + RPP)·local costmap·lifecycle 설정. 런치 controller:=nav2 에서 /nav2 네임스페이스로 띄운다.
+# 근거: ~/Jazzy/Isaac 계획 2026-10-23 잠근 결정 6~8 (사용자 답 goal checker xy 0.05 m·yaw 2°, 제자리 회전 0.5 rad/s, vy 안 씀).
+# 이름은 Nav2 1.3.13 (apt) 플러그인에서 확인했다 (문서 rolling 판과 다를 수 있다).
+/nav2/controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    costmap_update_timeout: 0.3
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5 # vy 를 쓰지 않는다 (EKF 에 vy 상태가 없다)
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    odom_topic: /isaac/odom # Isaac 정답 몸체 속도 (중재기와 같은 성격)
+    enable_stamped_cmd_vel: true # 중재기가 sim stamp 로 나이를 잰다
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["goal_checker"]
+    controller_plugins: ["FollowPath"]
+    progress_checker:
+      plugin: "nav2_controller::PoseProgressChecker"
+      required_movement_radius: 0.3
+      required_movement_angle: 0.3
+      movement_time_allowance: 10.0
+    goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.05
+      yaw_goal_tolerance: 0.035 # 2° (연구 변수, B5′ 도착 5° 보다 좁다)
+      stateful: true
+    FollowPath:
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      # Rotation Shim: 경로 방향과 10° 넘게 어긋나면 먼저 제자리에서 2° 안까지 돈다
+      angular_dist_threshold: 0.175
+      angular_disengage_threshold: 0.035
+      forward_sampling_distance: 0.5
+      simulate_ahead_time: 1.0
+      rotate_to_goal_heading: false # 끝 정렬은 RPP 가 한다
+      rotate_to_heading_once: false
+      closed_loop: true
+      # Shim 과 RPP 가 같은 이름으로 읽는다
+      rotate_to_heading_angular_vel: 0.5
+      max_angular_accel: 1.0
+      # RPP
+      desired_linear_vel: 0.83 # 3 km/h (MPC+PID 기준선과 같은 속도)
+      lookahead_dist: 0.6
+      min_lookahead_dist: 0.3
+      max_lookahead_dist: 0.9
+      use_velocity_scaled_lookahead_dist: false
+      approach_velocity_scaling_dist: 0.6
+      min_approach_linear_velocity: 0.05
+      use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.9 # A* 최소 반경 1.6 m 보다 작아 평소에는 걸리지 않는다
+      use_cost_regulated_linear_velocity_scaling: false # 벽 가까이에서 속도가 기준선과 달라지지 않게
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.785
+      allow_reversing: false
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_cancel_deceleration: false # 감속은 중재기가 한다
+      transform_tolerance: 0.2
+
+/nav2/local_costmap/local_costmap:
+  ros__parameters:
+    global_frame: map # odom 프레임이 없다 (map→base_link 하나)
+    robot_base_frame: base_link
+    rolling_window: true
+    width: 6
+    height: 6
+    resolution: 0.05
+    update_frequency: 10.0
+    publish_frequency: 2.0
+    transform_tolerance: 0.3
+    footprint: "[[0.48, 0.3965], [0.48, -0.3965], [-0.48, -0.3965], [-0.48, 0.3965]]" # 베이스 (팔 stow 자세는 이 안)
+    plugins: ["static_layer", "inflation_layer"]
+    static_layer:
+      plugin: "nav2_costmap_2d::StaticLayer"
+      map_topic: /planning/scenario_planning/parking/costmap_generator/occupancy_grid # parking_lot 직사각형 격자 (0.2 m, 로봇 중심 70 m)
+      map_subscribe_transient_local: false # costmap_generator 는 volatile 로 낸다
+      subscribe_to_updates: false
+    inflation_layer:
+      plugin: "nav2_costmap_2d::InflationLayer"
+      inflation_radius: 0.3
+      cost_scaling_factor: 3.0
+
+/nav2/lifecycle_manager_nav2:
+  ros__parameters:
+    autostart: true
+    node_names: ["controller_server"]
+    bond_timeout: 4.0

@@ -1,0 +1,197 @@
+<mxfile host="Claude" modified="2026-10-18T00:00:00.000Z" version="24.0.0" type="device">
+  <diagram id="overview" name="1. 시스템 구조 (실내 1단계)">
+    <mxGraphModel dx="1640" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="Isaac Sim ↔ Autoware / Nav2 — Ranger Mini 3.0 + OMY 모바일 매니퓰레이터 (1단계: 실내 병원)" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1200" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="isaac" value="Isaac Sim 6.1 — 장면 앱 manual_control.py --ros2 (python.sh, CARLA 서버 역할)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;fontStyle=1;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="60" width="500" height="780" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_scene" value="&lt;b&gt;장면&lt;/b&gt;&lt;br&gt;병원 USD (Isaac/Environments/Hospital) · 테스트 복도 · 약통 · 카트 · 침대 옆 탁자" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="isaac">
+          <mxGeometry x="15" y="50" width="470" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_robot" value="&lt;b&gt;로봇&lt;/b&gt;&lt;br&gt;Ranger Mini 3.0 (AgileX URDF → USD) + ROBOTIS OMY 6축 + RH-P12-RN 그리퍼" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="isaac">
+          <mxGeometry x="15" y="110" width="470" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_swerve" value="&lt;b&gt;스워브 제어기 (Python)&lt;/b&gt;&lt;br&gt;몸체 명령 (vx, vy, ωz) → 바퀴 4개 조향각 · 회전속도&lt;br&gt;모드: Ackermann · 평행 이동 · 제자리 회전 (조향 전환 지연 포함)&lt;br&gt;&lt;i&gt;1차: 이상화 베이스 (Ranger Mini 크기) → 2차: 실제 바퀴 모델&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="isaac">
+          <mxGeometry x="15" y="180" width="470" height="105" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_arm" value="&lt;b&gt;팔 관절 제어&lt;/b&gt;&lt;br&gt;관절 위치 목표 (PD) · 그리퍼 열기 / 닫기" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="isaac">
+          <mxGeometry x="15" y="295" width="470" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_bridge" value="내장 ROS 2 브리지 (OmniGraph C++ 노드)" style="swimlane;whiteSpace=wrap;html=1;startSize=28;fillColor=#e6f2e6;strokeColor=#82b366;fontSize=13;fontStyle=1;rounded=1;" vertex="1" parent="isaac">
+          <mxGeometry x="15" y="350" width="470" height="410" as="geometry"/>
+        </mxCell>
+        <mxCell id="i_topics" value="&lt;b&gt;발행 →&lt;/b&gt;&lt;br&gt;PublishClock → /clock (완료)&lt;br&gt;PublishOdometry → /isaac/odom (정답 위치 · 몸체 속도 vx · vy · ωz, 값은 Python 이 넣음) (완료)&lt;br&gt;PublishRawTransformTree → /tf odom→base_link (Nav2 용, Autoware 때는 --no-tf 로 끔) (완료)&lt;br&gt;PublishImu → /isaac/imu (후속)&lt;br&gt;PublishJointState → /isaac/joint_states (바퀴 · 조향 · 팔, 후속)&lt;br&gt;RTX LiDAR → /isaac/scan, /isaac/points (Nav2 AMCL · slam_toolbox, 이후 NDT, 후속)&lt;br&gt;카메라 D405 → /isaac/wrist/* (후속)&lt;br&gt;&lt;br&gt;&lt;b&gt;수신 ←&lt;/b&gt;&lt;br&gt;SubscribeTwist ← /isaac/cmd_vel (몸체 속도, 0.5 s 끊기면 정지, 키보드 우선) (완료)&lt;br&gt;Subscriber(Pose) ← /isaac/teleport (초기 위치 재배치)&lt;br&gt;SubscribeJointState ← /isaac/arm_cmd (팔 관절 명령, 후속)&lt;br&gt;&lt;br&gt;&lt;i&gt;ROS 2 Jazzy · CycloneDDS · ROS_DOMAIN_ID=1 · 실시간 60 Hz&lt;/i&gt;" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;fontSize=12;whiteSpace=wrap;" vertex="1" parent="i_bridge">
+          <mxGeometry x="10" y="34" width="450" height="370" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="aw" value="Autoware 0.52 (메인 주행 스택) — Issac_Autoware 저장소" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="580" y="60" width="520" height="505" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_launch" value="&lt;b&gt;e2e_simulator.launch.xml simulator_type:=isaac&lt;/b&gt; (CARLA 와 같은 선택지 · 공식 파일 +4줄, 패치로 보관)&lt;br&gt;→ autoware_isaac_interface.launch.xml 이 Isaac 설정을 전부 처리: sensing · localization · perception 끔, dummy diag, planning simulator 구성, pose_initializer(api) · dummy perception (간이 시뮬레이터 없음)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="aw">
+          <mxGeometry x="15" y="50" width="490" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_if" value="&lt;b&gt;autoware_isaac_interface&lt;/b&gt; (simple_planning_simulator 대체)&lt;br&gt;/isaac/odom → /localization/kinematic_state · /localization/acceleration · TF map→base_link · /sensing/imu/imu_data&lt;br&gt;/isaac/odom → /vehicle/status/* (속도 · 조향 · 기어 · 방향지시 · 비상등 · 모드) · control_mode_request 서비스&lt;br&gt;/control/command/control_cmd → /isaac/cmd_vel (가상 Ackermann ωz = v·tan δ / L, holonomic 은 후속)&lt;br&gt;/initialpose3d → /isaac/teleport · 시작 때 정답 위치로 자동 초기화" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="aw">
+          <mxGeometry x="15" y="150" width="490" height="145" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_core" value="&lt;b&gt;계획 · 제어 · 안전&lt;/b&gt;&lt;br&gt;lanelet2 지도 · behavior / motion planning · trajectory follower · vehicle_cmd_gate · MRM · AD API&lt;br&gt;&lt;i&gt;전방향 확장: holonomic 컨트롤러 (vx, vy, ωz) · 자유지역 계획 · 복도 heading 유지 (M2~M4)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="aw">
+          <mxGeometry x="15" y="305" width="490" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="a_vehicle" value="&lt;b&gt;차량 모델&lt;/b&gt; 1차 ridgeback_franka_description (0.96×0.793 m, 가상 wheel_base 0.40) → S0 에서 ranger_mini_omy_description&lt;br&gt;&lt;b&gt;센서 킷&lt;/b&gt; 1차 sample_sensor_kit (planning sim 구성이라 센서 미사용) → ranger_mini_sensor_kit (IMU · LiDAR)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="aw">
+          <mxGeometry x="15" y="425" width="490" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="nav2" value="Nav2 (실내 비교군)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=14;fontStyle=1;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="580" y="580" width="520" height="260" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_bringup" value="&lt;b&gt;nav2_bringup&lt;/b&gt;&lt;br&gt;컨트롤러: MPPI (Omni 모델) · DWB · RPP&lt;br&gt;측위: AMCL 또는 slam_toolbox (2D LiDAR /isaac/scan)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="nav2">
+          <mxGeometry x="15" y="50" width="490" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_dock" value="&lt;b&gt;opennav_docking&lt;/b&gt; (선택) · collision_monitor" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="nav2">
+          <mxGeometry x="15" y="130" width="490" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="n_note" value="Autoware 와 Nav2 는 &lt;b&gt;한 번에 하나만&lt;/b&gt; 실행&lt;br&gt;같은 /isaac/cmd_vel 로 같은 로봇을 몰아&lt;br&gt;정차 오차 ε 를 스택별로 비교" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="nav2">
+          <mxGeometry x="15" y="185" width="490" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="mm" value="조작 · 연구 루프 (src/manipulator)" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=14;fontStyle=1;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="60" width="460" height="780" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_task" value="&lt;b&gt;mm_task_manager&lt;/b&gt; (미션 상태기계)&lt;br&gt;GOTO_PICK → DOCKED → ARM_PICK → STOW → GOTO_PLACE → DOCKED → ARM_PLACE → STOW" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="50" width="430" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_sel" value="&lt;b&gt;정차 위치 선택기&lt;/b&gt;&lt;br&gt;argmax&lt;sub&gt;p&lt;/sub&gt; E[S(p ⊕ ε)]  (스택별 ε 사용)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="145" width="430" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_err" value="&lt;b&gt;정차 오차 기록기&lt;/b&gt;&lt;br&gt;정차 목표 vs 정답 위치 (/isaac/odom) → ε = (Δx, Δy, Δψ), 목표별 ε(p)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="215" width="430" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_policy" value="&lt;b&gt;mm_arm_policy&lt;/b&gt; (ONNX, 30 Hz)&lt;br&gt;관측: 관절 · 물체 · 목표 위치 (베이스 기준)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="285" width="430" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_lock" value="&lt;b&gt;안전 interlock&lt;/b&gt; 팔이 접혀 있지 않으면 베이스 명령 0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="350" width="430" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_lab" value="&lt;b&gt;Isaac Lab 3.0 (오프라인 학습)&lt;/b&gt;&lt;br&gt;팔 RL (OMY, PPO) · 베이스 자세 DR = 측정한 ε&lt;br&gt;성공 지도 S(d, l, ψ) 병렬 평가&lt;br&gt;저장소: IssacLab-Omy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;dashed=1;" vertex="1" parent="mm">
+          <mxGeometry x="15" y="440" width="430" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="phase2" value="&lt;b&gt;2단계 (실외 · 실내외 연속)&lt;/b&gt;   실외 장면 · Autoware NDT (3D LiDAR) / GNSS 측위 · lanelet2 보도 · 캠퍼스 지도 · Ranger Mini 자동차 모드 주행 · 건물 사이 배송 → 실내 정차 · 조작" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="20" y="880" width="1600" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" value="/clock · /isaac/odom" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.15;entryX=0;entryY=0.35;" edge="1" parent="1" source="i_bridge" target="a_if">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="/isaac/cmd_vel · /isaac/teleport" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;entryX=1;entryY=0.3;" edge="1" parent="1" source="a_if" target="i_bridge">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="/isaac/scan · /isaac/odom · /clock" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.55;entryX=0;entryY=0.35;" edge="1" parent="1" source="i_bridge" target="n_bringup">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" value="/cmd_vel → /isaac/cmd_vel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.85;entryX=1;entryY=0.72;" edge="1" parent="1" source="n_bringup" target="i_bridge">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" value="AD API: 목표 설정 · engage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.3;" edge="1" parent="1" source="m_task" target="a_core">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="NavigateToPose (비교 실험)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.9;entryX=1;entryY=0.5;" edge="1" parent="1" source="m_task" target="n_bringup">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" value="/isaac/joint_states ↔ /isaac/arm_cmd" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;startArrow=block;startFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.92;" edge="1" parent="1" source="m_policy" target="i_bridge">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1130" y="372"/>
+              <mxPoint x="1130" y="860"/>
+              <mxPoint x="545" y="860"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="policy.onnx" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.25;exitY=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="m_lab" target="m_policy">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="S(d, l, ψ)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;entryX=1;entryY=0.5;" edge="1" parent="1" source="m_lab" target="m_sel">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1640" y="530"/>
+              <mxPoint x="1640" y="235"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="ε (DR 범위)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="m_err" target="m_lab">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1150" y="305"/>
+              <mxPoint x="1150" y="550"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="ε" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="m_err" target="m_sel">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="loop" name="2. 연구 루프 (정차 오차 ↔ 팔 RL)">
+    <mxGraphModel dx="1640" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="lt" value="연구 루프 — 주행 스택의 실측 정차 오차 ε 로 팔 RL 과 정차 목표를 함께 맞춘다" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1200" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="l1" value="&lt;b&gt;① 팔 RL 학습 (Isaac Lab)&lt;/b&gt;&lt;br&gt;베이스 자세 DR = 측정한 ε (편향 μ · 비등방 Σ · yaw 포함)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="520" y="80" width="360" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="l2" value="&lt;b&gt;② 성공 지도 S(d, l, ψ)&lt;/b&gt;&lt;br&gt;베이스 상대 자세 격자 × 물체 위치, 병렬 평가 (실패 포함)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="960" y="250" width="340" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="l3" value="&lt;b&gt;③ 정차 목표 선택&lt;/b&gt;&lt;br&gt;argmax&lt;sub&gt;p&lt;/sub&gt; E[S(p ⊕ ε)]  (SE(2) 합성)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="960" y="470" width="340" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="l4" value="&lt;b&gt;④ 주행 스택으로 정차&lt;/b&gt;&lt;br&gt;Autoware (전방향 확장) / Nav2 (MPPI · DWB · AMCL · slam_toolbox)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="520" y="640" width="360" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="l5" value="&lt;b&gt;⑤ 정차 오차 측정&lt;/b&gt;&lt;br&gt;ε = 목표 vs 정답 위치 (Δx, Δy, Δψ)&lt;br&gt;목표별 ε(p) · 스택별 분포" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="100" y="360" width="340" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="le1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="l1" target="l2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="le2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="l2" target="l3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="le3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="l3" target="l4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="le4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;" edge="1" parent="1" source="l4" target="l5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="le5" value="DR 갱신" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="l5" target="l1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="le6" value="목표 재선택" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="l5" target="l3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ln1" value="&lt;b&gt;첫 관문 (go / no-go)&lt;/b&gt;&lt;br&gt;실측 ε 가 편향 μ≠0 이거나 비등방이어야&lt;br&gt;ARPlace (2012) 재현을 넘어선다" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="80" width="270" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="ln2" value="&lt;b&gt;비교 실험 축&lt;/b&gt;&lt;br&gt;정차 목표 선택 G0–G8 (+ 마커 상한 U)&lt;br&gt;DR D0–D5&lt;br&gt;주행 스택 N1–N5 (Autoware · Nav2 설정)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="220" width="270" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="ln3" value="&lt;b&gt;진짜 루프가 되려면&lt;/b&gt;&lt;br&gt;ε(p) 목표 의존성 측정&lt;br&gt;DR 폭 ↔ 최대 성공률 trade-off sweep" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="370" width="270" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="ln4" value="&lt;b&gt;선행연구 위치&lt;/b&gt;&lt;br&gt;ARPlace 2012 — 성공 지도 + 가우시안 (μ=0, 2D, yaw 없음)&lt;br&gt;Mobi-π 2025 — 정책 인지 배치, 오차는 지표로만&lt;br&gt;MAVP 2026 — 경험적 σ, 정책 입력 노이즈" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=8;fontSize=12;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="420" height="110" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,21 @@
+[package]
+
+# Semantic Versioning is used: https://semver.org/
+version = "0.1.0"
+
+# Description
+title = "franka_mm Tasks"
+description = "Franka Panda grasping with marker-based object perception and perception-error training for Isaac Lab 3.0"
+repository = "https://github.com/NEW_ORG/03-IssacLab-Franka.git"
+category = "robotics"
+keywords = ["extension", "franka_mm", "isaaclab"]
+
+[dependencies]
+"isaaclab" = {}
+
+[core]
+reloadable = false
+
+# Main python module this extension provides.
+[[python.module]]
+name = "franka_mm"

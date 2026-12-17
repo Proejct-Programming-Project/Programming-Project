@@ -1,0 +1,361 @@
+# cyclo_lab
+
+[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.1.0-silver.svg)](https://docs.isaacsim.omniverse.nvidia.com/latest/index.html)
+[![Isaac Lab](https://img.shields.io/badge/IsaacLab-3.0.0--development-silver)](https://isaac-sim.github.io/IsaacLab/main/index.html)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
+[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
+[![License](https://img.shields.io/badge/license-Apache2.0-yellow.svg)](https://opensource.org/license/apache-2-0)
+
+https://github.com/user-attachments/assets/28347b4b-f90c-4a4f-8916-621f917d86cb
+
+## Overview
+
+**cyclo_lab** is a research-oriented repository based on [Isaac Lab](https://isaac-sim.github.io/IsaacLab), designed to enable reinforcement learning (RL) and imitation learning (IL) experiments using Robotis robots in simulation.
+This project provides simulation environments, configuration tools, and task definitions tailored for Robotis hardware, leveraging NVIDIA Isaac Sim’s powerful GPU-accelerated physics engine and Isaac Lab’s modular RL pipeline.
+
+> [!IMPORTANT]
+> This branch targets **Isaac Sim 6.1.0 / Python 3.12** and the Isaac Lab
+> **release/3.0.0** checkout pinned at `341109ef41c4c21cb3afaa14337e93cd9a682038`.
+> Environment migration is in progress; the task APIs, existing datasets, and policies
+> still need migration and runtime validation. See [environment setup](docker/README.md).
+>
+
+## Installation (Docker)
+
+Docker installation provides a consistent environment with all dependencies pre-installed.
+
+**Prerequisites:**
+- Docker and Docker Compose installed
+- NVIDIA Container Toolkit installed
+- NVIDIA GPU with appropriate drivers
+
+**Steps:**
+
+1. Clone cyclo_lab repository with submodules:
+
+   ```bash
+   git clone --recurse-submodules https://github.com/ROBOTIS-GIT/cyclo_lab.git
+   cd cyclo_lab
+   ```
+
+   If you already cloned without submodules, initialize them:
+   ```bash
+   git submodule update --init --recursive
+   ```
+
+2. Build and start the Docker container:
+
+   ```bash
+   ./docker/container.sh build
+   ./docker/container.sh start
+   ```
+
+3. Enter the container:
+
+   ```bash
+   ./docker/container.sh enter
+   ```
+
+**Docker Commands:**
+- `./docker/container.sh build` - Build the image for the pinned environment
+- `./docker/container.sh start` - Start the container (builds if no image exists)
+- `./docker/container.sh enter` - Enter the running container
+- `./docker/container.sh stop` - Stop the container
+- `./docker/container.sh logs` - View container logs
+- `./docker/container.sh clean` - Remove container and image
+
+**What's included in the Docker image:**
+- Isaac Sim 6.1.0
+- Isaac Lab release/3.0.0 (pinned third_party submodule; development version)
+- CycloneDDS 0.10.2 (from third_party submodule)
+- robotis_dds_python (from third_party submodule)
+- LeRobot 0.3.3 (in separate virtual environment at `~/lerobot_env`)
+- All required dependencies and configurations
+
+## Try examples
+
+### Sim2Sim
+<details>
+<summary>Reinforcement learning</summary>
+
+**OMY Reach Task**
+
+```bash
+# Train
+python scripts/reinforcement_learning/rsl_rl/train.py --task Cyclo-Reach-OMY-v0 --num_envs=512 --headless
+
+# Play
+python scripts/reinforcement_learning/rsl_rl/play.py --task Cyclo-Reach-OMY-v0 --num_envs=16
+```
+
+**OMY Lift Task**
+
+```bash
+# Train
+python scripts/reinforcement_learning/rsl_rl/train.py --task Cyclo-Lift-Cube-OMY-v0 --num_envs=512 --headless
+
+# Play
+python scripts/reinforcement_learning/rsl_rl/play.py --task Cyclo-Lift-Cube-OMY-v0 --num_envs=16
+```
+
+**OMY Open drawer Task**
+
+```bash
+# Train
+python scripts/reinforcement_learning/rsl_rl/train.py --task Cyclo-Open-Drawer-OMY-v0 --num_envs=512 --headless
+
+# Play
+python scripts/reinforcement_learning/rsl_rl/play.py --task Cyclo-Open-Drawer-OMY-v0 --num_envs=16
+```
+
+**FFW-BG2 reach Task**
+
+```bash
+# Train
+python scripts/reinforcement_learning/rsl_rl/train.py --task Cyclo-Reach-FFW-BG2-v0 --num_envs=512 --headless
+
+# Play
+python scripts/reinforcement_learning/rsl_rl/play.py --task Cyclo-Reach-FFW-BG2-v0 --num_envs=16
+```
+
+</details>
+
+<details>
+<summary>Imitation learning</summary>
+
+>
+> If you want to control a **SINGLE ROBOT** with the keyboard during playback, add `--keyboard` at the end of the play script.
+>
+> ```
+> Key bindings:
+> =========================== =========================
+> Command                     Key
+> =========================== =========================
+> Toggle gripper (open/close) K      
+> Move arm along x-axis       W / S   
+> Move arm along y-axis       A / D
+> Move arm along z-axis       Q / E
+> Rotate arm along x-axis     Z / X
+> Rotate arm along y-axis     T / G
+> Rotate arm along z-axis     C / V
+> =========================== =========================
+> ```
+
+**OMY Stack Task** (Stack the blocks in the following order: blue → red → green.)
+
+```bash
+# Teleop and record
+python scripts/imitation_learning/isaaclab_recorder/record_demos.py --task Cyclo-Stack-Cube-OMY-IK-Rel-v0 --teleop_device keyboard --dataset_file ./datasets/dataset.hdf5 --num_demos 10
+
+# Annotate
+python scripts/imitation_learning/isaaclab_mimic/annotate_demos.py --device cuda --task Cyclo-Stack-Cube-OMY-IK-Rel-Mimic-v0 --auto --input_file ./datasets/dataset.hdf5 --output_file ./datasets/annotated_dataset.hdf5 --headless
+
+# Mimic data
+python scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
+--device cuda --num_envs 100 --generation_num_trials 1000 \
+--input_file ./datasets/annotated_dataset.hdf5 --output_file ./datasets/generated_dataset.hdf5 --headless
+
+# Train
+python scripts/imitation_learning/robomimic/train.py \
+--task Cyclo-Stack-Cube-OMY-IK-Rel-v0 --algo bc \
+--dataset ./datasets/generated_dataset.hdf5
+
+# Play
+python scripts/imitation_learning/robomimic/play.py \
+--device cuda --task Cyclo-Stack-Cube-OMY-IK-Rel-v0 --num_rollouts 50 \
+--checkpoint /PATH/TO/desired_model_checkpoint.pth
+```
+
+**FFW-BG2 Pick and Place Task** (Move the red stick into the basket.)
+
+```bash
+# Teleop and record
+python scripts/imitation_learning/isaaclab_recorder/record_demos.py --task Cyclo-PickPlace-FFW-BG2-IK-Rel-v0 --teleop_device keyboard --dataset_file ./datasets/dataset.hdf5 --num_demos 10 --enable_cameras
+
+# Annotate
+python scripts/imitation_learning/isaaclab_mimic/annotate_demos.py --device cuda --task Cyclo-PickPlace-FFW-BG2-Mimic-v0 --input_file ./datasets/dataset.hdf5 --output_file ./datasets/annotated_dataset.hdf5 --enable_cameras
+
+# Mimic data
+python scripts/imitation_learning/isaaclab_mimic/generate_dataset.py \
+--device cuda --num_envs 20 --generation_num_trials 300 \
+--input_file ./datasets/annotated_dataset.hdf5 --output_file ./datasets/generated_dataset.hdf5 --enable_cameras --headless
+
+# Train
+python scripts/imitation_learning/robomimic/train.py \
+--task Cyclo-PickPlace-FFW-BG2-IK-Rel-v0 --algo bc \
+--dataset ./datasets/generated_dataset.hdf5
+
+# Play
+python scripts/imitation_learning/robomimic/play.py \
+--device cuda --task Cyclo-PickPlace-FFW-BG2-IK-Rel-v0  --num_rollouts 50 \
+--checkpoint /PATH/TO/desired_model_checkpoint.pth --enable_cameras
+```
+</details>
+
+### Sim2Real
+>
+> **Important**
+>
+> OMY Hardware Setup:
+> To run Sim2Real with the real OMY robot, you need to bring up the robot.
+>
+> This can be done using ROBOTIS’s [open_manipulator repository](https://github.com/ROBOTIS-GIT/open_manipulator.git).
+> 
+> AI WORKER Hardware Setup:
+> To run Sim2Real with the real AI WORKER robot, you need to bring up the robot.
+>
+> This can be done using ROBOTIS’s [ai_worker repository](https://github.com/ROBOTIS-GIT/ai_worker.git).
+>
+> The training and inference of the collected dataset should be carried out using physical_ai_tools.
+> This can be done using ROBOTIS’s [physical_ai_tools](https://github.com/ROBOTIS-GIT/physical_ai_tools)
+>
+
+<details>
+<summary>Bringup</summary>
+
+**ROBOTIS HAND VR Teleoperation in Isaac Sim**
+[Introduction YouTube](https://www.youtube.com/watch?v=4D8if2lZY7o)
+
+https://github.com/user-attachments/assets/67267195-db02-4dd9-83cf-00830b4bc13f
+
+Launch the AI Worker SH5 model and DDS bridge
+
+```bash
+# Grid with SH5 AI Worker
+python scripts/sim2real/bringup/sh5_dds_bringup.py --domain_id 30 --enable_gravity --enable_camera_views
+
+# NVIDIA Simple Warehouse environment
+python scripts/sim2real/bringup/sh5_dds_bringup.py --domain_id 30 --enable_gravity --enable_camera_views --enable_environment
+```
+
+</details>
+
+<details>
+<summary>Reinforcement learning</summary>
+
+**OMY Reach Task**
+[Introduction YouTube](https://www.youtube.com/watch?v=pSY0Gb5b5kI)
+
+https://github.com/user-attachments/assets/6c27bdb1-3a6b-4686-a546-8f14f01e4abe
+
+Run Sim2Real Reach Policy on OMY
+
+```bash
+# Train
+python scripts/reinforcement_learning/rsl_rl/train.py --task Cyclo-Reach-OMY-v0 --num_envs=512 --headless
+
+# Play (You must run rsl_rl play in order to generate the policy file.)
+python scripts/reinforcement_learning/rsl_rl/play.py --task Cyclo-Reach-OMY-v0 --num_envs=16
+
+# Sim2Real
+python scripts/sim2real/reinforcement_learning/inference/OMY/reach/run_omy_reach.py --model_dir=<2025-07-10_08-47-09>
+```
+
+Replace <2025-07-10_08-47-09> with the actual timestamp folder name under:
+```bash
+logs/rsl_rl/reach_omy/
+```
+</details>
+
+<details>
+<summary>Imitation learning</summary>
+
+**OMY Pick and Place Task**
+
+**Sim2Sim**
+
+https://github.com/user-attachments/assets/a6e75e80-203f-47d1-974b-d4c5435c15bc
+
+**Sim2Real**
+
+https://github.com/user-attachments/assets/8ec9d245-f8e0-4bcc-b683-0ea2864de495
+
+
+* Teleop and record demos
+```bash
+python scripts/sim2real/imitation_learning/recorder/record_demos.py --task=Cyclo-Real-Pick-Place-Bottle-OMY-v0 --robot_type OMY --dataset_file ./datasets/omy_pick_place_task.hdf5 --num_demos 10 --enable_cameras
+
+```
+
+* Mimic generate dataset
+
+```bash
+# Data convert ee_pose action from joint action
+python scripts/sim2real/imitation_learning/mimic/action_data_converter.py --robot_type OMY --input_file ./datasets/omy_pick_place_task.hdf5 --output_file ./datasets/processed_omy_pick_place_task.hdf5 --action_type ik
+
+# Annotate dataset
+python scripts/sim2real/imitation_learning/mimic/annotate_demos.py --task Cyclo-Real-Mimic-Pick-Place-Bottle-OMY-v0 --auto --input_file ./datasets/processed_omy_pick_place_task.hdf5 --output_file ./datasets/annotated_dataset.hdf5 --enable_cameras --headless
+
+# Generate dataset
+python scripts/sim2real/imitation_learning/mimic/generate_dataset.py --device cuda --num_envs 10 --task Cyclo-Real-Mimic-Pick-Place-Bottle-OMY-v0 --generation_num_trials 500 --input_file ./datasets/annotated_dataset.hdf5 --output_file ./datasets/generated_dataset.hdf5 --enable_cameras --headless
+
+# Data convert joint action from ee_pose action
+python scripts/sim2real/imitation_learning/mimic/action_data_converter.py --robot_type OMY --input_file ./datasets/generated_dataset.hdf5 --output_file ./datasets/processed_generated_dataset.hdf5 --action_type joint
+
+```
+
+* Data convert lerobot dataset from IsaacLab hdf dataset
+```bash
+lerobot-python scripts/sim2real/imitation_learning/data_converter/isaaclab2lerobot.py \
+    --task=Cyclo-Real-Pick-Place-Bottle-OMY-v0 \
+    --robot_type OMY \
+    --dataset_file ./datasets/processed_generated_dataset.hdf5
+
+```
+
+* Inference in simulation
+```bash
+python scripts/sim2real/imitation_learning/inference/inference_demos.py --task Cyclo-Real-Pick-Place-Bottle-OMY-v0 --robot_type OMY --enable_cameras
+
+```
+
+**FFW SG2 Pick and Place Task**
+
+https://github.com/user-attachments/assets/cdb3afca-f0db-4fb6-bf17-e361f3aa254b
+
+* Teleop and record demos
+```bash
+python scripts/sim2real/imitation_learning/recorder/record_demos.py --task=Cyclo-Real-Pick-Place-FFW-SG2-v0 --robot_type FFW_SG2 --dataset_file ./datasets/ffw_sg2_raw.hdf5 --num_demos 4 --enable_cameras
+
+```
+
+* Mimic generate dataset
+```bash
+
+# Data convert ee_pose action from joint action
+python scripts/sim2real/imitation_learning/mimic/action_data_converter.py --robot_type FFW_SG2 --input_file ./datasets/ffw_sg2_raw.hdf5 --output_file ./datasets/ffw_sg2_ik.hdf5 --action_type ik
+
+# Annotate dataset
+python scripts/sim2real/imitation_learning/mimic/annotate_demos.py --task Cyclo-Real-Mimic-Pick-Place-FFW-SG2-v0 --auto --input_file ./datasets/ffw_sg2_ik.hdf5 --output_file ./datasets/ffw_sg2_annotate.hdf5 --enable_cameras --headless
+
+# Generate dataset
+python scripts/sim2real/imitation_learning/mimic/generate_dataset.py --device cuda --num_envs 10 --task Cyclo-Real-Mimic-Pick-Place-FFW-SG2-v0 --generation_num_trials 500 --input_file ./datasets/ffw_sg2_annotate.hdf5 --output_file ./datasets/ffw_sg2_generate.hdf5 --enable_cameras --headless
+
+# Data convert joint action from ee_pose action
+python scripts/sim2real/imitation_learning/mimic/action_data_converter.py --robot_type FFW_SG2 --input_file ./datasets/ffw_sg2_generate.hdf5 --output_file ./datasets/ffw_sg2_final.hdf5 --action_type joint
+
+```
+
+* Data convert lerobot dataset from IsaacLab hdf dataset
+```bash
+lerobot-python scripts/sim2real/imitation_learning/data_converter/isaaclab2lerobot.py \
+    --task=Cyclo-Real-Pick-Place-FFW-SG2-v0 \
+    --robot_type FFW_SG2 \
+    --dataset_file ./datasets/ffw_sg2_final.hdf5
+
+```
+
+* Inference in simulation
+```bash
+python scripts/sim2real/imitation_learning/inference/inference_demos.py --task Cyclo-Real-Pick-Place-FFW-SG2-v0  --robot_type FFW_SG2 --enable_cameras
+
+```
+
+## License
+
+This repository is licensed under the **Apache 2.0 License**. See [LICENSE](LICENSE) for details.
+
+### Third-party components
+
+- **Isaac Lab**: BSD-3-Clause License, see [LICENSE-IsaacLab](LICENSE-IsaacLab)
+# IssacLab-Omy

@@ -1,0 +1,232 @@
+# Isaac 연동 진단 그래프. planning simulator 의 autoware-main.yaml + localization.yaml + planning.yaml 과 같고,
+# AD API 가 내는 진단 3개(/adapi/node/{localization, mrm_request, routing})의 timeout 만 3.0 s 로 늘렸다.
+# 이유: AD API 진단은 1 s 주기인데, sim 시간(/clock 60 Hz)에서는 1 s 타이머가 최대 1 tick(16.7 ms) 늦게 돈다.
+#   기본 timeout 1.0 s 에 걸려 이 3개가 STALE ↔ OK 를 오가고 engage 가 거절됐다 (2026-10-18, 3개 모두 관측).
+#   다른 진단은 더 빠른 주기라 그대로 둔다. CARLA 그래프(autoware-carla.yaml)도 같은 단위를 3.0 s 로 둔다.
+# 공식 autoware_launch/config/system/diagnostics/autoware-isaac.yaml 이 이 파일을 부른다 (e2e_simulator 가 simulator_type 이름으로 찾는다).
+files:
+  - { path: $(find-pkg-share autoware_launch)/config/system/diagnostics/control.yaml }
+  - { path: $(find-pkg-share autoware_launch)/config/system/diagnostics/map.yaml }
+  - { path: $(find-pkg-share autoware_launch)/config/system/diagnostics/perception.yaml }
+  - { path: $(find-pkg-share autoware_launch)/config/system/diagnostics/system.yaml }
+  - { path: $(find-pkg-share autoware_launch)/config/system/diagnostics/vehicle.yaml }
+
+units:
+  # --- autoware-main.yaml 과 같은 운영 모드 ---
+  - path: /autoware/modes/local
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /autoware/control/local }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/remote
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /autoware/control/remote }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/stop
+    type: and
+    list:
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/autonomous
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+      - { type: link, link: /adapi/mrm_request/delegate }
+
+  - path: /autoware/modes/pull_over
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/modes/comfortable_stop
+    type: and
+    list:
+      - { type: link, link: /autoware/map }
+      - { type: link, link: /autoware/localization }
+      - { type: link, link: /autoware/planning }
+      - { type: link, link: /autoware/perception }
+      - { type: link, link: /autoware/control }
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/modes/emergency_stop
+    type: and
+    list:
+      - { type: link, link: /autoware/vehicle }
+      - { type: link, link: /autoware/system }
+
+  - path: /autoware/debug/tools
+    type: and
+    list:
+      - { type: link, link: /autoware/system/service_log_checker }
+
+  - path: /adapi/mrm_request/delegate
+    type: diag
+    node: /adapi/node/mrm_request
+    name: delegate
+    timeout: 3.0 # 기본 1.0 s (위 설명)
+
+  # --- localization.yaml 과 같은 측위 단위 ---
+  # 정답 모드 (localization_mode:=truth) 에서는 scan_matching·accuracy·sensor_fusion 을 dummy_diag_publisher 가 늘 OK 로 채운다.
+  # NDT 모드 (localization_mode:=ndt) 에서는 실제 ndt_scan_matcher·localization_error_monitor·ekf_localizer 가 채운다
+  # (isaac_sensor_kit 의 dummy 설정이 dummy 쪽을 끈다). pose_twist_fusion 감시는 planning_simulation 이라 두 모드 모두 dummy 다.
+  - path: /autoware/localization
+    type: and
+    list:
+      - type: link
+        link: /autoware/localization/state
+      - type: and
+        list:
+          - { type: link, link: /autoware/localization/topic_rate_check/transform }
+          - { type: link, link: /autoware/localization/topic_rate_check/pose_twist_fusion }
+          - { type: link, link: /autoware/localization/scan_matching_status }
+          - { type: link, link: /autoware/localization/accuracy }
+          - { type: link, link: /autoware/localization/sensor_fusion_status }
+
+  - path: /autoware/localization/state
+    type: diag
+    node: /adapi/node/localization
+    name: state
+    timeout: 3.0 # 기본 1.0 s (위 설명)
+
+  - path: /autoware/localization/topic_rate_check/transform
+    type: diag
+    node: topic_state_monitor_transform_map_to_base_link
+    name: localization_topic_status
+
+  - path: /autoware/localization/topic_rate_check/pose_twist_fusion
+    type: diag
+    node: topic_state_monitor_pose_twist_fusion_filter_pose
+    name: localization_topic_status
+
+  - path: /autoware/localization/scan_matching_status
+    type: diag
+    node: ndt_scan_matcher
+    name: scan_matching_status
+
+  - path: /autoware/localization/accuracy
+    type: diag
+    node: localization_error_monitor
+    name: ellipse_error_status
+
+  - path: /autoware/localization/sensor_fusion_status
+    type: diag
+    node: localization
+    name: ekf_localizer
+
+  # --- planning.yaml 과 같은 계획 단위 (routing/state 만 timeout 3.0 s) ---
+  - path: /autoware/planning
+    type: and
+    list:
+      - type: link
+        link: /autoware/planning/routing/state
+      - type: and
+        list:
+          - { type: link, link: /autoware/planning/topic_rate_check/route }
+          - { type: link, link: /autoware/planning/topic_rate_check/trajectory }
+          - { type: link, link: /autoware/planning/trajectory_validation }
+
+  - path: /autoware/planning/trajectory_validation
+    type: and
+    list:
+      - { type: link, link: /autoware/planning/trajectory_validation/finite }
+      - { type: link, link: /autoware/planning/trajectory_validation/interval }
+      - { type: link, link: /autoware/planning/trajectory_validation/curvature }
+      - { type: link, link: /autoware/planning/trajectory_validation/angle }
+      - { type: link, link: /autoware/planning/trajectory_validation/lateral_acceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/acceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/deceleration }
+      - { type: link, link: /autoware/planning/trajectory_validation/steering }
+      - { type: link, link: /autoware/planning/trajectory_validation/steering_rate }
+      - { type: link, link: /autoware/planning/trajectory_validation/velocity_deviation }
+      - { type: link, link: /autoware/planning/trajectory_validation/trajectory_shift }
+
+  - path: /autoware/planning/routing/state
+    type: diag
+    node: /adapi/node/routing
+    name: state
+    timeout: 3.0 # 기본 1.0 s (위 설명)
+
+  - path: /autoware/planning/topic_rate_check/route
+    type: diag
+    node: topic_state_monitor_mission_planning_route
+    name: planning_topic_status
+
+  - path: /autoware/planning/topic_rate_check/trajectory
+    type: diag
+    node: topic_state_monitor_scenario_planning_trajectory
+    name: planning_topic_status
+
+  - path: /autoware/planning/trajectory_validation/finite
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_finite
+
+  - path: /autoware/planning/trajectory_validation/interval
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_interval
+
+  - path: /autoware/planning/trajectory_validation/curvature
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_curvature
+
+  - path: /autoware/planning/trajectory_validation/angle
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_relative_angle
+
+  - path: /autoware/planning/trajectory_validation/lateral_acceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_lateral_acceleration
+
+  - path: /autoware/planning/trajectory_validation/acceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_acceleration
+
+  - path: /autoware/planning/trajectory_validation/deceleration
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_deceleration
+
+  - path: /autoware/planning/trajectory_validation/steering
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_steering
+
+  - path: /autoware/planning/trajectory_validation/steering_rate
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_steering_rate
+
+  - path: /autoware/planning/trajectory_validation/velocity_deviation
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_velocity_deviation
+
+  - path: /autoware/planning/trajectory_validation/trajectory_shift
+    type: diag
+    node: planning_validator
+    name: trajectory_validation_trajectory_shift

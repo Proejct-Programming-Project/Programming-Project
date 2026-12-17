@@ -1,0 +1,18 @@
+# 껍데기 저장소: ~/Jazzy 전체를 무시하고 아래 목록만 추적한다 (01~04 저장소·큰 파일·실행 기록·구매 모델이 들어가지 않게)
+/*
+!/.gitignore
+!/README.md
+!/setup.sh
+!/project.repos
+!/env/
+!/.dvc
+!/.dvcignore
+
+# DVC 표 (*.dvc). 큰 파일 자체는 DVC 원격 (Google Drive·OneDrive) 에 있다
+# 폴더 안을 막을 때 "*" 대신 "?*" 를 쓴다 (DVC 가 "data/" 처럼 끝에 / 를 붙여 물으면 "*" 가 빈 문자열로 맞아 폴더째 무시된 것으로 판정함)
+!/data/
+/data/?*
+!/data/*.dvc
+!/Isaac/
+/Isaac/?*
+!/Isaac/isaac-sim-standalone-6.1.0-linux-x86_64.zip.dvc

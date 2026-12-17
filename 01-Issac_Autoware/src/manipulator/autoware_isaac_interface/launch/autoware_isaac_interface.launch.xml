@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- e2e_simulator simulator_type:=isaac 에서 include 되어 Isaac 연동에 필요한 Autoware 설정과 노드를 모두 맡는 런치 -->
+<launch>
+  <!--
+    실행: ros2 launch autoware_launch e2e_simulator.launch.xml simulator_type:=isaac map_path:=<지도 폴더> [localization_mode:=ndt]
+    e2e_simulator.launch.xml 은 이 파일을 Autoware 본체 include 보다 먼저 include 한다 (CARLA interface 와 같은 자리).
+    ROS 2 launch 의 include 는 설정 범위를 나누지 않으므로, 아래 1) 의 let 이 뒤따르는 Autoware 본체의 값을 바꾼다.
+    localization_mode
+      truth (기본)  구성은 planning_simulator.launch.xml 과 같고, 간이 시뮬레이터 자리만 Isaac + isaac_interface 가 맡는다.
+      ndt          측위를 Autoware 표준 NDT + gyro_odometer + EKF 로 한다 (Isaac 은 manual_control.py 에 lidar 옵션을 켠다).
+                   Isaac 점군 → lidar_converter (PointXYZIRC) → isaac_sensor_kit (자기 몸 crop → concatenated) → NDT.
+                   측위 진단 (NDT·EKF·error_monitor) 은 dummy 대신 실제 노드가 내고 autonomous 조건에 그대로 들어간다.
+    lidar_deskew (ndt 만)
+      true (기본)  lidar_converter 가 PointXYZIRCAEDT (점마다 시각, header = 첫 점 시각) 를 내고, kit 이 crop 뒤
+                   distortion_corrector (2D, twist·IMU) 로 첫 점 시각 자세에 맞춰 옮긴다. 둘은 이 인자 하나로 같이 켠다
+                   (보정 없이 첫 점 stamp 만 쓰거나, 시각 없는 점군을 보정기에 넣으면 조용히 나빠진다).
+                   재생 판정 (L2, 2026-10-22) 에서 회전 스캔 잔차 0.32배, NDT 회전 yaw p95 0.633 → 0.127° 였고, 보이는 면 ×4
+                   지도의 NDT 진동을 막는 데에도 필요하다 (보정 없이 한 바퀴 7~11건).
+      false        위 경로 그대로 보정 없이. stamp 는 스캔 가운데 (mid) 다.
+    pose_estimate_teleport (ndt 만, truth 는 늘 옮긴다)
+      true (기본)  RViz 2D Pose Estimate 를 찍으면 isaac_interface 가 Isaac 로봇을 그 자세로 옮기고, 옮긴 자리 스캔으로
+                   측위를 다시 맞춘다 (AUTONOMOUS 중에는 옮기지 않는다). drive_test 는 /initialpose 를 내지 않아 측정과 무관하다.
+      false        2D Pose Estimate 는 측위 초기 추정만 바꾼다.
+    controller
+      mpc_pid (기본) Autoware trajectory_follower (MPC+PID) 명령을 isaac_interface 가 가상 Ackermann 으로 바꾼다 (기준선).
+      nav2          Autoware parking 계획 (아래 planner·yaw_first) 을 nav2_path_bridge 가 Nav2 FollowPath 로 넘겨
+                    controller_server (Rotation Shim + RPP, config/nav2/controller.param.yaml) 가 따라간다. 몸체 명령은
+                    isaac_interface (command_mode nav2) 가 Autoware 안전 상태 (MRM·운행 모드·pause·gate emergency·생존) 로 중재하고,
+                    MPC+PID 는 그림자로 돈다 (조향 보고·생존 신호). 공간 제약 지도 (parking) 전용이다.
+    yaw_first (controller:=nav2 에서만)
+      false (기본)  아래 planner 대로 계획한다.
+      true          planner 와 상관없이 freespace_planner·omni_planner 를 끄고 (isaac.patch 의 parking.launch.xml launch_freespace_planner) yaw_first_planner 가 같은
+                    토픽을 낸다. 출발 헤딩 후보 A* 로 '제자리 회전 + 주행' 이 가장 싼 경로를 고르고, 회전 출발 경로를 처음부터 내면
+                    Rotation Shim 이 제자리에서 돈 뒤 따라간다. 막다른 곳 (전진 A* 로는 못 빠져나오는 자세) 에서도 빠져나온다.
+    planner (controller:=nav2 에서만, yaw_first:=true 면 무시)
+      omni (기본, 12-02 판정 통과)  freespace_planner 를 끄고 omni_planner 가 같은 토픽을 낸다. 지도 전체 격자에서 방향 없이
+                    최단 경로 (벽 0.82 m, 모서리 원호 1.2 m) 를 짜고, 출발은 Rotation Shim, 도착 방향은 다리가 끝 자세를 goal yaw
+                    로 바꿔 RPP 가 제자리 회전으로 맞춘다. goal_web 은 목적지까지 한 구간으로 간다 (실패하면 지점 그래프로 되돌림).
+                    lanelet2 지도에 축 나란한 parking_lot 직사각형이 있어야 한다 (없으면 omni_planner 가 알리고 끝난다).
+      freespace     Autoware freespace_planner 가 70 m 창 안에서 차처럼 (최소 반경 1.6 m, 전진만) 계획한다 (12-02 전 기본).
+                    goal_web 은 지점 그래프 (지점마다 정지) 로 간다. parking_lot 이 기운 지도 (holonomic_test) 는 이것을 쓴다.
+    drive_speed·wz_inplace·wz_drive (controller:=nav2 실험 인자, 12-09. -1 (기본) 이면 지금 값 그대로)
+      drive_speed   직진 상한 [m/s]. omni·yaw_first 궤적 속도 (speed_override_mps), RPP FollowPath.desired_linear_vel
+                    (mppi 는 FollowPath.vx_max), 중재기 직진 상한 (+0.02). 지금 값은 궤적 3 km/h (freespace 설정)·RPP 0.83·중재기 0.85.
+      wz_inplace    제자리 회전 상한 [rad/s]. Shim·RPP FollowPath.rotate_to_heading_angular_vel, 중재기 제자리 상한. 지금 0.5.
+      wz_drive      주행 중 ωz 상한 [rad/s]. 중재기 주행 상한 (mppi 는 FollowPath.wz_max 도). 지금 0.7.
+                    가감속·불허 감속·goal checker 는 바꾸지 않는다. 기본값을 바꿀지는 결과를 보고 정한다.
+    nav2_controller (controller:=nav2 실험 인자, 12-09)
+      rpp (기본)    controller_server 가 config/nav2/controller.param.yaml (Rotation Shim + RPP) 을 읽는다.
+      mppi          config/nav2/controller_mppi.param.yaml (Rotation Shim + Nav2 MPPI) 을 읽는다. 끝 정렬은 Shim 이 한다.
+                    그 밖의 값은 시작에서 실패한다.
+    goal_web_host·goal_web_port (drive_goals.yaml 에 places 가 있는 freespace 지도에서만)
+      127.0.0.1·8088 (기본)  목적지 웹 페이지 goal_web 을 이 PC 에서만 연다 (브라우저 http://localhost:8088/).
+      0.0.0.0        같은 망·tailscale 의 휴대폰·다른 PC 에서도 연다 (인증 없음).
+    goal_web_live·goal_web_deliver_scenario·goal_web_job_dir (12-13 서버 웹 데모, scripts/run_web.sh 가 준다)
+      "" (기본)      예전과 같다 (지도·이동만).
+      live           Isaac deliver_scene 의 live 폴더 live.jpg. 페이지 위에 실시간 화면 (/live.mjpg).
+      deliver        바구니 시나리오 yaml (장면 앱과 같은 파일). 배달 한 건·다시 채우기 버튼 (deliver_mission 을 띄움).
+      job_dir        일 로그·결과 폴더 (기본 ~/.ros/goal_web_jobs/<시각>).
+  -->
+  <arg name="localization_mode" default="truth" description="truth: Isaac 정답 측위 | ndt: Isaac LiDAR + Autoware NDT·EKF"/>
+  <!-- NDT 모드 측위 설정 폴더 (공식 autoware_launch/config/localization 과 같은 구조). 실험 때 명령줄로 바꾼다 -->
+  <arg name="loc_config_path" default="$(find-pkg-share autoware_isaac_interface)/config/localization"/>
+  <arg name="lidar_deskew" default="true" description="ndt: LiDAR 스캔 왜곡 보정 (lidar_converter PointXYZIRCAEDT + kit distortion_corrector)"/>
+  <!-- 값 표기를 true·false 로 맞춘다. 변환기 파라미터 (yaml 해석) 와 kit (문자열 비교) 이 yes·on·1·0 을 다르게 읽어 한쪽만 켜지는 것을 막는다 -->
+  <let name="lidar_deskew" value="$(if $(var lidar_deskew) true false)"/>
+  <arg name="pose_estimate_teleport" default="true" description="ndt: RViz 2D Pose Estimate 로 Isaac 로봇을 옮기고 측위를 다시 맞춘다"/>
+  <let name="pose_estimate_teleport" value="$(if $(var pose_estimate_teleport) true false)"/>
+  <arg name="controller" default="mpc_pid" description="mpc_pid: Autoware MPC+PID (기준선) | nav2: Nav2 Rotation Shim + RPP 가 Autoware parking 계획 (planner 인자) 을 따른다"/>
+  <arg name="yaw_first" default="false" description="controller:=nav2 에서 freespace_planner 대신 yaw_first_planner (제자리 회전 뒤 그 yaw 의 경로)"/>
+  <let name="yaw_first" value="$(if $(var yaw_first) true false)"/>
+  <arg name="planner" default="omni" description="controller:=nav2 에서 omni: 지도 전체 방향 없는 최단 경로 + 제자리 회전 (한 구간, 기본) | freespace: Autoware freespace_planner (지점 그래프)"/>
+  <arg name="drive_speed" default="-1" description="controller:=nav2 실험: 직진 상한 [m/s] (궤적·RPP/MPPI·중재기), -1 이면 지금 값"/>
+  <arg name="wz_inplace" default="-1" description="controller:=nav2 실험: 제자리 회전 상한 [rad/s] (Shim·RPP·중재기), -1 이면 0.5"/>
+  <arg name="wz_drive" default="-1" description="controller:=nav2 실험: 주행 중 ωz 상한 [rad/s] (중재기·MPPI), -1 이면 0.7"/>
+  <arg name="nav2_controller" default="rpp" description="controller:=nav2 실험: rpp: Rotation Shim + RPP (기본) | mppi: Rotation Shim + Nav2 MPPI"/>
+  <!-- rpp·mppi 말고는 없는 launch 설정을 불러 시작에서 실패한다 (launch_ros 는 없는 설정 파일을 경고만 하고 건너뛴다) -->
+  <let name="nav2_param_file" value="$(find-pkg-share autoware_isaac_interface)/config/nav2/$(if $(equals $(var nav2_controller) rpp) controller.param.yaml $(if $(equals $(var nav2_controller) mppi) controller_mppi.param.yaml $(var nav2_controller_must_be_rpp_or_mppi)))"/>
+  <!-- controller_server 에는 -1 일 때 config/nav2 설정과 같은 값을 넘긴다 (test_nav2_arbiter 가 둘이 같은지 본다).
+       RPP 는 vx_max·wz_max 를, MPPI 는 desired_linear_vel 을 선언하지 않아 쓰지 않는다 -->
+  <let name="nav2_linear_vel" value="$(eval '0.83 if float($(var drive_speed)) &lt; 0 else float($(var drive_speed))')"/>
+  <let name="nav2_rotate_vel" value="$(eval '0.5 if float($(var wz_inplace)) &lt; 0 else float($(var wz_inplace))')"/>
+  <let name="nav2_wz_max" value="$(eval '0.7 if float($(var wz_drive)) &lt; 0 else float($(var wz_drive))')"/>
+  <let name="yaw_first_active" value="$(if $(and $(equals $(var controller) nav2) $(var yaw_first)) true false)"/>
+  <let name="omni_active" value="$(if $(and $(equals $(var controller) nav2) $(equals $(var planner) omni)) $(if $(var yaw_first_active) false true) false)"/>
+  <!-- tier4_planning_launch parking.launch.xml 의 인자 (isaac.patch). 명령줄 값도 이 값이 덮는다 (켜고 끄는 것은 yaw_first·planner 로) -->
+  <let name="launch_freespace_planner" value="$(if $(var yaw_first_active) false $(if $(var omni_active) false true))"/>
+  <arg name="goal_web_host" default="127.0.0.1" description="목적지 웹 페이지 주소 (0.0.0.0 이면 다른 기기에서도 연다, 인증 없음)"/>
+  <arg name="goal_web_port" default="8088" description="목적지 웹 페이지 포트"/>
+  <arg name="goal_web_live" default="" description="Isaac 실시간 화면 live.jpg 경로 (빈 값이면 화면 없음)"/>
+  <arg name="goal_web_deliver_scenario" default="" description="웹 배달 바구니 시나리오 yaml (빈 값이면 배달 버튼 없음)"/>
+  <arg name="goal_web_job_dir" default="" description="웹 배달 일 로그·결과 폴더 (빈 값이면 ~/.ros/goal_web_jobs/시각)"/>
+
+  <!-- 1) Autoware 구성. 인식은 가짜 인식을 쓴다 -->
+  <let name="perception" value="false"/>
+  <let name="launch_dummy_diag_publisher" value="true"/>
+  <let name="system_run_mode" value="planning_simulation"/>
+  <let name="is_simulation" value="true"/>
+  <let name="rviz_initial_pose_auto_fix_target" value="vector_map"/>
+  <let name="gnss_initial_pose_auto_fix_target" value="vector_map"/>
+  <!-- 차량 모델을 명령줄에서 바꾸지 않았으면 (e2e 기본값 sample_vehicle) Isaac 로봇 치수를 쓴다 -->
+  <let name="vehicle_model" value="ridgeback_franka" if="$(equals $(var vehicle_model) 'sample_vehicle')"/>
+  <!-- 1-a) truth: 센서·측위 대신 Isaac 정답 값 (planning_simulator 와 같게) -->
+  <group scoped="false" unless="$(equals $(var localization_mode) 'ndt')">
+    <let name="sensing" value="false"/>
+    <let name="localization" value="false"/>
+    <let name="isaac_localization_sim_mode" value="api"/>
+  </group>
+  <!--
+    1-b) ndt: 센서 kit 과 측위를 켠다.
+      gnss_enabled false: 켜 두면 automatic_pose_initializer 가 GNSS 없이 1 s 마다 초기화를 불러 isaac_interface 자동 초기화와 경합한다.
+      stop_check_enabled false: planning_simulation 에서는 측위 런치가 이 값을 정하지 않는다 (online·logging_simulation 만).
+      localization_sim_mode none: api 는 pose_initializer 를 하나 더 띄운다.
+      run mode 는 planning_simulation 그대로 둔다 (logging_simulation 은 component_state_monitor 가 실제 인식 노드를 감시해 dummy 와 충돌한다).
+  -->
+  <group scoped="false" if="$(equals $(var localization_mode) 'ndt')">
+    <let name="sensing" value="true"/>
+    <let name="localization" value="true"/>
+    <let name="sensor_model" value="isaac_sensor_kit" if="$(equals $(var sensor_model) 'sample_sensor_kit')"/>
+    <let name="gnss_enabled" value="false"/>
+    <let name="stop_check_enabled" value="false"/>
+    <let name="isaac_localization_sim_mode" value="none"/>
+  </group>
+
+  <!-- 2) planning_simulator 의 보조 노드: pose_initializer (truth 만, api), dummy perception, occupancy grid, dummy doors. 간이 시뮬레이터는 끈다 -->
+  <group>
+    <!-- 이 노드들은 Autoware 본체(전역 use_sim_time 설정)보다 먼저 뜨므로 여기서 직접 sim 시간을 켠다 -->
+    <set_parameter name="use_sim_time" value="$(var use_sim_time)"/>
+    <!-- planning_simulator 가 최상단에서 선언하는 값. 시뮬레이터 구성 파일이 선언 없이 쓴다 -->
+    <let name="scenario_simulation" value="false"/>
+    <include file="$(find-pkg-share autoware_launch)/launch/components/tier4_simulator_component.launch.xml">
+      <arg name="launch_dummy_perception" value="true"/>
+      <arg name="launch_dummy_vehicle" value="false"/>
+      <arg name="localization_sim_mode" value="$(var isaac_localization_sim_mode)"/>
+      <arg name="launch_dummy_doors" value="true"/>
+      <arg name="launch_scenario_simulator_v2_adapter" value="false"/>
+      <arg name="perception/enable_detection_failure" value="true"/>
+      <arg name="perception/enable_object_recognition" value="true"/>
+      <arg name="perception/enable_traffic_light" value="false"/>
+      <arg name="dummy_traffic_light_mode" value="empty"/>
+      <arg name="perception/use_base_link_z" value="true"/>
+      <arg name="sensing/visible_range" value="300.0"/>
+      <arg name="vehicle_model" value="$(var vehicle_model)"/>
+      <arg name="initial_engage_state" value="true"/>
+      <arg name="vehicle_info_param_file" value="$(find-pkg-share $(var vehicle_model)_description)/config/vehicle_info.param.yaml"/>
+      <arg name="raw_vehicle_cmd_converter_param_path" value="$(find-pkg-share autoware_launch)/config/vehicle/raw_vehicle_cmd_converter/raw_vehicle_cmd_converter.param.yaml"/>
+      <arg name="data_path" value="$(var data_path)"/>
+    </include>
+  </group>
+
+  <!-- 3) Isaac ↔ Autoware 변환 노드 (simple_planning_simulator 대체) -->
+  <node pkg="autoware_isaac_interface" exec="isaac_interface" name="autoware_isaac_interface" output="screen">
+    <param from="$(find-pkg-share $(var vehicle_model)_description)/config/vehicle_info.param.yaml"/>
+    <param from="$(find-pkg-share autoware_isaac_interface)/config/autoware_isaac_interface.param.yaml"/>
+    <param name="localization_mode" value="$(var localization_mode)"/>
+    <param name="pose_estimate_teleport" value="$(var pose_estimate_teleport)"/>
+    <param name="command_mode" value="$(if $(equals $(var controller) 'nav2') nav2 ackermann)"/>
+    <param name="nav2_drive_speed" value="$(var drive_speed)"/>
+    <param name="nav2_wz_inplace" value="$(var wz_inplace)"/>
+    <param name="nav2_wz_drive" value="$(var wz_drive)"/>
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+  </node>
+
+  <!-- 4) ndt: Isaac 점군 → PointXYZIRC (sensor kit 입력 자리, CARLA interface 가 내는 곳과 같다). frame lidar_top, stamp 는 스캔 가운데.
+       lidar_deskew true 면 PointXYZIRCAEDT, stamp 는 첫 점 시각 (kit 의 distortion_corrector 규약) -->
+  <node pkg="autoware_isaac_interface" exec="lidar_converter" name="isaac_lidar_converter" output="screen"
+        if="$(equals $(var localization_mode) 'ndt')">
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+    <param name="per_point_time" value="$(var lidar_deskew)"/>
+    <remap from="input" to="/isaac/points"/>
+    <remap from="output" to="/sensing/lidar/top/pointcloud_before_sync"/>
+  </node>
+
+  <!-- 5) freespace 지도 (drive_goals.yaml 의 planner: freespace) 에서 RViz 2D Goal Pose·2D Rough Goal Pose 를 routing_adaptor 가 차선
+       route 로 못 정해 UNSET 으로 남으면 더미 차선 set_route 로 정한다 (drive_test freespace 모드와 같은 요청). 차선 지도면 구독 없이 아무것도 하지 않는다 -->
+  <node pkg="autoware_isaac_interface" exec="freespace_goal_bridge" name="freespace_goal_bridge" output="screen">
+    <param name="drive_goals" value="$(var map_path)/drive_goals.yaml"/>
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+  </node>
+  <!-- 5-1) 목적지 웹 페이지: drive_goals.yaml 의 places (make_freespace_map 이 검사한 지점·링크) 를 누르면 지점을 거쳐 자동으로 간다.
+       places 가 없는 지도면 서버를 띄우지 않고 아무것도 하지 않는다 -->
+  <node pkg="autoware_isaac_interface" exec="goal_web" name="goal_web" output="screen">
+    <param name="drive_goals" value="$(var map_path)/drive_goals.yaml"/>
+    <param name="host" value="$(var goal_web_host)"/>
+    <param name="port" value="$(var goal_web_port)"/>
+    <param name="single_leg" value="$(var omni_active)"/>
+    <param name="live_jpg" value="$(var goal_web_live)"/>
+    <param name="deliver_scenario" value="$(var goal_web_deliver_scenario)"/>
+    <param name="job_dir" value="$(var goal_web_job_dir)"/>
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+  </node>
+
+  <!-- 6) controller:=nav2: Nav2 controller_server + lifecycle_manager + Autoware parking 궤적 → FollowPath 다리 (네임스페이스 /nav2) -->
+  <group if="$(equals $(var controller) 'nav2')">
+    <push-ros-namespace namespace="nav2"/>
+    <node pkg="nav2_controller" exec="controller_server" name="controller_server" output="screen">
+      <param from="$(var nav2_param_file)"/>
+      <param name="FollowPath.desired_linear_vel" value="$(var nav2_linear_vel)"/>
+      <param name="FollowPath.rotate_to_heading_angular_vel" value="$(var nav2_rotate_vel)"/>
+      <param name="FollowPath.vx_max" value="$(var nav2_linear_vel)"/>
+      <param name="FollowPath.wz_max" value="$(var nav2_wz_max)"/>
+      <param name="use_sim_time" value="$(var use_sim_time)"/>
+    </node>
+    <node pkg="nav2_lifecycle_manager" exec="lifecycle_manager" name="lifecycle_manager_nav2" output="screen">
+      <param from="$(var nav2_param_file)"/>
+      <param name="use_sim_time" value="$(var use_sim_time)"/>
+    </node>
+    <node pkg="autoware_isaac_interface" exec="nav2_path_bridge" name="nav2_path_bridge" output="screen">
+      <param name="use_sim_time" value="$(var use_sim_time)"/>
+      <param name="goal_yaw_from_route" value="$(var omni_active)"/>
+    </node>
+  </group>
+
+  <!-- 7) yaw_first (controller:=nav2): freespace_planner 자리에서 같은 토픽·같은 설정 파일로 출발 헤딩 후보 A* 경로를 낸다 -->
+  <node pkg="autoware_isaac_interface" exec="yaw_first_planner" name="yaw_first_planner" namespace="/planning/scenario_planning/parking" output="screen"
+        if="$(var yaw_first_active)">
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+    <param name="freespace_param_path" value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml"/>
+    <param name="vehicle_info_path" value="$(find-pkg-share $(var vehicle_model)_description)/config/vehicle_info.param.yaml"/>
+    <param name="mission_planner_param_path" value="$(find-pkg-share autoware_launch)/config/planning/mission_planning/mission_planner/mission_planner.param.yaml"/>
+    <param name="velocity_smoother_param_path"
+           value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml"/>
+    <param name="nearest_search_param_path" value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/nearest_search.param.yaml"/>
+    <param name="speed_override_mps" value="$(var drive_speed)"/>
+    <param name="astar_time_limit_ms" value="5000.0"/>
+    <remap from="~/input/route" to="/planning/mission_planning/route"/>
+    <remap from="~/input/scenario" to="/planning/scenario_planning/scenario"/>
+    <remap from="~/input/occupancy_grid" to="/planning/scenario_planning/parking/costmap_generator/occupancy_grid"/>
+    <remap from="~/input/odometry" to="/localization/kinematic_state"/>
+    <remap from="~/output/trajectory" to="/planning/scenario_planning/parking/trajectory"/>
+    <remap from="is_completed" to="/planning/scenario_planning/parking/is_completed"/>
+    <remap from="~/debug/pose_array" to="/planning/scenario_planning/parking/freespace_planner/debug/pose_array"/>
+    <remap from="~/debug/partial_pose_array" to="/planning/scenario_planning/parking/freespace_planner/debug/partial_pose_array"/>
+  </node>
+
+  <!-- 8) planner:=omni (controller:=nav2): freespace_planner 자리에서 같은 토픽으로 지도 전체 방향 없는 최단 경로를 낸다 -->
+  <node pkg="autoware_isaac_interface" exec="omni_planner" name="omni_planner" namespace="/planning/scenario_planning/parking" output="screen"
+        if="$(var omni_active)">
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+    <param name="lanelet2_map_path" value="$(var map_path)/lanelet2_map.osm"/>
+    <param name="freespace_param_path" value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml"/>
+    <param name="vehicle_info_path" value="$(find-pkg-share $(var vehicle_model)_description)/config/vehicle_info.param.yaml"/>
+    <param name="mission_planner_param_path" value="$(find-pkg-share autoware_launch)/config/planning/mission_planning/mission_planner/mission_planner.param.yaml"/>
+    <param name="velocity_smoother_param_path"
+           value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml"/>
+    <param name="nearest_search_param_path" value="$(find-pkg-share autoware_launch)/config/planning/scenario_planning/common/nearest_search.param.yaml"/>
+    <param name="speed_override_mps" value="$(var drive_speed)"/>
+    <remap from="~/input/route" to="/planning/mission_planning/route"/>
+    <remap from="~/input/scenario" to="/planning/scenario_planning/scenario"/>
+    <remap from="~/input/occupancy_grid" to="/planning/scenario_planning/parking/costmap_generator/occupancy_grid"/>
+    <remap from="~/input/odometry" to="/localization/kinematic_state"/>
+    <remap from="~/output/trajectory" to="/planning/scenario_planning/parking/trajectory"/>
+    <remap from="is_completed" to="/planning/scenario_planning/parking/is_completed"/>
+    <remap from="~/debug/pose_array" to="/planning/scenario_planning/parking/freespace_planner/debug/pose_array"/>
+    <remap from="~/debug/partial_pose_array" to="/planning/scenario_planning/parking/freespace_planner/debug/partial_pose_array"/>
+  </node>
+</launch>

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- Isaac sensor kit: sensor_kit_base_link 와 그 아래 LiDAR 프레임 lidar_top (점군 frame, 고정 joint 하나) -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:macro name="sensor_kit_macro" params="parent x y z roll pitch yaw">
+    <xacro:arg name="config_dir" default="$(find isaac_sensor_kit_description)/config"/>
+    <xacro:property name="calibration" value="${xacro.load_yaml('$(arg config_dir)/sensor_kit_calibration.yaml')}"/>
+    <xacro:property name="lidar" value="${calibration['sensor_kit_base_link']['lidar_top']}"/>
+
+    <joint name="sensor_kit_base_link_joint" type="fixed">
+      <origin rpy="${roll} ${pitch} ${yaw}" xyz="${x} ${y} ${z}"/>
+      <parent link="${parent}"/>
+      <child link="sensor_kit_base_link"/>
+    </joint>
+    <link name="sensor_kit_base_link"/>
+
+    <joint name="lidar_top_joint" type="fixed">
+      <origin rpy="${lidar['roll']} ${lidar['pitch']} ${lidar['yaw']}" xyz="${lidar['x']} ${lidar['y']} ${lidar['z']}"/>
+      <parent link="sensor_kit_base_link"/>
+      <child link="lidar_top"/>
+    </joint>
+    <link name="lidar_top"/>
+  </xacro:macro>
+</robot>

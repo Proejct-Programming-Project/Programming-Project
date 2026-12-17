@@ -1,0 +1,119 @@
+# make_freespace_map 설계 입력: CGTrader 병원 부지 1층 방 + 배달 탁자 4개 (약국·입원실 A·B·C) 공간 제약 지도. 경로의 ~ 는 도구가 펼친다
+# 2026-11-07 오후 방 사이 물건 운반. hospital_site_rooms.yaml 과 지점·쌍·검사 값이 같고, 탁자가 들어간 장면을 다시 스캔한 점군만 다르다
+# (탁자는 isaac_scenes 설정 interior.tables, 도킹은 장면 앱이 한다. 옛 방 지도는 hospital_site_rooms.yaml)
+occupancy_pcd: ~/Jazzy/Autoware/maps/hospital_site_occ/occupancy.pcd  # isaac_scenes/sitegen/site_occupancy.py 충돌 형상 voxel (omap 규칙, 바닥 칸 z −0.05)
+lidar_pcd: ~/Jazzy/Autoware/maps/hospital_site_deliver_lidar/pointcloud_map_for_osm.pcd  # GT LiDAR 장애물 (방 벽·가구·벤치. 점유 격자에는 없다)
+pointcloud_map: ~/Jazzy/Autoware/maps/hospital_site_deliver_lidar/pointcloud_map.pcd  # 측위 지도 (GT LiDAR, z ≤ 6.7 m = 1층만). 출력 폴더에 상대 symlink 로 건다
+out_dir: ~/Jazzy/Autoware/maps/hospital_site_deliver
+obstacle_z: [0.0, 1.8]  # make_lanelet_map OCC_OBSTACLE_Z 와 같다 (바닥 칸 −0.05 는 빠진다)
+lidar_obstacle_z: [0.1, 1.8]  # 연석 윗면 0.15 는 장애물, 차선 페인트 0.005 는 아니다
+surface: {pcd: ~/Jazzy/Autoware/maps/hospital_site_occ/surface.pcd, closing_kernel: 1, closing_iterations: 0}  # 갈 수 있는 곳 = 포장면 칸 (천장 규칙 대신, 칠하기가 정확해 닫힘 없음)
+region:
+  seed: [228.0, 26.5]  # 출발점
+  reach: 0.6  # 원판 반경 = 로봇 반폭 0.3965 + vehicle_shape_margin 0.4 / 2 (A* 2D 휴리스틱이 갈 수 있는 곳, astar_search.cpp:245)
+  exclude_boxes: []
+  must_exclude_points:  # 인도·잔디는 포장면이 아니고, 동남 박스·남쪽 별동은 바닥이지만 문이 없어 이어지지 않는다
+    sidewalk_north: [160.0, 29.4]
+    sidewalk_south: [192.0, -50.9]
+    grass_island: [192.0, 0.0]
+    grass_e2_outside: [192.0, 120.0]
+    se_box: [220.0, 55.0]
+    south_annex: [125.0, 45.0]
+costmap: {resolution: 0.2, length: 70.0}  # 패치한 costmap_generator.param.yaml 과 같아야 한다 (도구가 확인)
+inflate: 0.002  # 직사각형 변을 2 mm 키운다 (goal 이 두 직사각형 공유 변 위라 Autoware within 이 거짓이 되는 것을 막는다)
+dummy_lanelet: {id: 9100000, x: [190.0, 194.0], y: -10.0, width: 1.0}  # route 용 더미 road lanelet, 순환로 안 잔디 섬 (포장면 밖)
+road_lanes:  # 바깥 순환로 우측통행 (2026-12-06 사용자 결정, omni 계획기 차로 규칙). isaac_scenes 설정 site road 와 같은 값
+  loop: [[135.0, -46.25, 12.0], [249.5, -46.25, 12.0], [249.5, 24.75, 12.0], [135.0, 24.75, 12.0]]  # 중심선 [x, y, 필렛 반경], 반시계
+  lane_width: 3.5  # 차로 2개 (바깥 = 반시계, 안쪽 = 시계)
+limits:  # hospital_freespace.yaml 과 같은 값
+  goal_lanelet_distance_min: 3.0
+  stop_error_grid: {lon: [-0.3, 0.3, 0.1], lat: [-0.15, 0.15, 0.15], yaw_deg: [-5.0, 5.0, 2.5]}
+  clearance_lower_bound_min: 0.10
+  chain_curvature_signed_max: 0.9
+  e_plan_max_m: 0.25
+  e_plan_yaw_max_deg: 3.0
+  start_offset_lat_max_m: 0.10
+  window_spare_min: 1.0
+  narrow_passage_extra: 0.10
+  narrow_passage_half_length: 1.5
+perturbed_starts:  # hospital_freespace.yaml 과 같다 (goal 좌표계 종 m, 횡 m, yaw deg)
+  - [0.12, 0.0, 0.0]
+  - [0.12, 0.06, 2.5]
+  - [0.12, -0.06, -2.5]
+  - [0.0, 0.06, -2.5]
+  - [0.2, -0.06, 2.5]
+  - [-0.1, 0.0, 0.0]
+  - [0.12, 0.1, 0.0]
+  - [0.12, -0.1, 0.0]
+start: [228.0, 26.5, 180.0]  # [x, y, yaw deg] 북쪽 도로 바깥 차선, 서쪽으로
+goals:  # 구간마다 축 거리 30 m 이하 (A* 창 32.9 m). 도로 → 승하차장 → 광장 → E1 → 로비 → 문 → 홀 → 되돌아 나와 서쪽 도로
+  G1: {pose: [200.0, 26.5, 180.0], zone: dropoff}  # 승하차장 (턱 없음)
+  G2: {pose: [192.2, 45.0, 90.0], zone: plaza}  # 광장, E1 쪽으로
+  G3: {pose: [192.2, 70.0, 90.0], zone: lobby}  # E1 지나 로비
+  G4: {pose: [192.2, 92.0, 90.0], zone: hall}  # 로비 북쪽 문 지나 본관 홀
+  G5: {pose: [165.0, 100.0, 180.0], zone: hall}  # 홀 서쪽
+  G6: {pose: [195.0, 100.0, 0.0], zone: hall}  # 홀에서 돌아 동쪽
+  G7: {pose: [192.2, 70.0, -90.0], zone: lobby}  # 문 지나 로비로 나옴
+  G8: {pose: [192.2, 40.0, -90.0], zone: plaza}  # E1 지나 광장
+  G9: {pose: [170.0, 26.5, 180.0], zone: road}  # 승하차장에서 오른쪽으로 나가 바깥 차선
+  G10: {pose: [150.0, 26.5, 180.0], zone: road}
+  G11: {pose: [133.25, 5.0, -90.0], zone: road}  # 북서 모서리 지나 서쪽 도로
+route: [G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11]
+places:  # 목적지 웹 페이지 (goal_web) 의 배달 지점. headings 는 도착 방향 후보 (없으면 동서남북)
+  # 배달하는 방은 출입구 둘로 지나간다 (계획기가 전진만 해 방 안 U턴은 곡률 0.90–0.92 로 기준 0.9 에 걸렸다, 11-07 시도 v3).
+  # 병동 방: 복도 쪽 출입구 둘, 지점 방향은 동·서 (들어와 가로지르는 쪽). 진료실·응급실: 같은 벽 출입구 둘 (U자), 지점 방향은 남·북.
+  # 병동은 복도 지점 없이 방끼리 잇는다 (복도 가운데에서 반대로 가려면 U턴해야 한다, 11-07 첫 지도)
+  - {name: 출발점, xy: [228.0, 26.5], headings: [0, 180]}  # spawn 자리
+  - {name: 승하차장, xy: [200.0, 26.5]}  # G1
+  - {name: 광장, xy: [192.2, 45.0]}  # G2
+  - {name: 도로 북쪽, xy: [170.0, 26.5], headings: [0, 180]}  # G9
+  - {name: 도로 북서, xy: [150.0, 26.5], headings: [0, 180]}  # G10
+  - {name: 도로 서쪽, xy: [133.25, 5.0], headings: [90, -90]}  # G11
+  - {name: 로비, xy: [192.2, 70.0]}  # G3·G7
+  - {name: 접수, xy: [192.2, 92.0]}  # G4 (로비 북쪽 문 너머, 접수·대기)
+  - {name: 외래 대기, xy: [166.0, 100.0]}  # 진료실 문 앞 열린 곳
+  - {name: 외래 동쪽, xy: [220.0, 100.0]}  # 약국·검사실·응급실 앞 열린 곳
+  - {name: 진료실 1, xy: [145.0, 111.125], headings: [90, -90]}  # 출입구 둘 (y ±2.1) 사이 U자의 꼭짓점
+  - {name: 진료실 2, xy: [145.0, 101.775], headings: [90, -90]}
+  - {name: 진료실 3, xy: [145.0, 92.45], headings: [90, -90]}
+  - {name: 약국, xy: [218.0, 70.0], headings: [-90]}
+  - {name: 검사실, xy: [241.0, 70.0], headings: [-90]}
+  - {name: 응급실, xy: [241.0, 102.0], headings: [90, -90]}  # 서쪽 벽 출입구 둘 (y 99.9·104.1) 사이 U자의 꼭짓점
+  - {name: 병동 입구, xy: [164.0, 80.0]}
+  - {name: 입원실 A, xy: [144.0, 81.0], headings: [0, 180]}  # 복도 쪽 출입구 둘 (x 139.5·148.5) 사이를 가로지르는 길
+  - {name: 입원실 B, xy: [128.0, 81.0], headings: [0, 180]}
+  - {name: 입원실 C, xy: [112.0, 81.0], headings: [0, 180]}
+  - {name: 간호사실, xy: [144.0, 65.5], headings: [0, 180]}
+  - {name: 처치실, xy: [128.0, 65.5], headings: [0, 180]}
+place_link_pairs:  # 이을 쌍 (양방향). 이것만 A* 로 검사한다 (벽 너머 쌍을 검사하지 않게)
+  # 바깥 (옛 지도에서 남은 쌍)
+  - [출발점, 승하차장]
+  - [승하차장, 광장]
+  - [승하차장, 도로 북쪽]
+  - [광장, 도로 북쪽]
+  - [도로 북쪽, 도로 북서]
+  - [도로 북서, 도로 서쪽]
+  - [광장, 로비]
+  # 로비·외래
+  - [로비, 접수]
+  - [로비, 외래 대기]
+  - [로비, 외래 동쪽]
+  - [접수, 외래 대기]
+  - [접수, 외래 동쪽]
+  - [접수, 병동 입구]
+  - [외래 대기, 진료실 1]
+  - [외래 대기, 진료실 2]
+  - [외래 대기, 진료실 3]
+  - [외래 대기, 병동 입구]
+  - [외래 동쪽, 약국]
+  - [외래 동쪽, 검사실]
+  - [외래 동쪽, 응급실]
+  # 병동 (방끼리: 출입구 둘로 지나가 90° 회전만)
+  - [병동 입구, 입원실 A]
+  - [병동 입구, 간호사실]
+  - [입원실 A, 입원실 B]
+  - [입원실 B, 입원실 C]
+  - [간호사실, 처치실]
+  - [입원실 A, 간호사실]
+  - [입원실 B, 처치실]
+  - [입원실 C, 처치실]

@@ -1,0 +1,9 @@
+seed v0_lift v0_stuck v1_lift v1_stuck  (갇힘 = it 399 Episode_Reward/lifting_object < 6)
+4 8.37 False 1.83 True
+5 9.96 False 1.40 True
+6 2.86 True 4.37 True
+7 3.44 True 2.28 True
+8 8.44 False 8.97 False
+9 3.23 True 7.86 False
+10 5.31 True 6.77 False
+11 10.81 False 0.59 True

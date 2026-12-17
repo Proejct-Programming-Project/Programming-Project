@@ -1,0 +1,11 @@
+# Isaac sensor kit 스캔 왜곡 보정 설정. 공식 sample_sensor_kit_launch common_sensor_launch/config/distortion_corrector_node.param.yaml 과 같은 값이며, 다른 값에는 {OVERRIDE: 이유} 를 단다
+# 2D 보정은 twist linear.x 와 IMU angular.z 만 쓴다. Ridgeback 은 Ackermann 명령이라 몸체 vy 가 6.6 mm/s 이하
+# (r1_gt1, 스캔 0.1 s 동안 0.66 mm) 다. 전방향 (vy) 명령을 쓰게 되면 use_3d_distortion_correction 을 true 로 바꾼다.
+/**:
+  ros__parameters:
+    base_frame: base_link
+    use_imu: true
+    use_3d_distortion_correction: false
+    update_azimuth_and_distance: false  # 입력이 crop 출력 (base_link) 이라 true 로 바꾸면 보정기가 runtime_error 를 던진다 (distortion_corrector.cpp:394-399)
+    processing_time_threshold_sec: 0.01
+    timestamp_mismatch_fraction_threshold: 0.01

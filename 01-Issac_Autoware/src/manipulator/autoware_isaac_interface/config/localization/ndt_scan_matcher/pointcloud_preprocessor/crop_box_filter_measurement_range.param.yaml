@@ -1,0 +1,14 @@
+# Isaac NDT 모드 측위 설정 (loc_config_path). 공식 autoware_launch/config/localization/ndt_scan_matcher/pointcloud_preprocessor/crop_box_filter_measurement_range.param.yaml 복사본이며, 다른 값에는 {OVERRIDE: 이유} 를 단다
+/**:
+  ros__parameters:
+    input_frame: base_link
+    output_frame: base_link
+
+    min_x: -60.0
+    min_y: -60.0
+    min_z: -30.0
+    max_x: 60.0
+    max_y: 60.0
+    max_z: 50.0
+    negative: false
+    processing_time_threshold_sec: 0.01

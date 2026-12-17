@@ -1,0 +1,202 @@
+diff --git a/autoware_launch/config/control/trajectory_follower/lateral/mpc.param.yaml b/autoware_launch/config/control/trajectory_follower/lateral/mpc.param.yaml
+index 26dcd10e..460eb93f 100644
+--- a/autoware_launch/config/control/trajectory_follower/lateral/mpc.param.yaml
++++ b/autoware_launch/config/control/trajectory_follower/lateral/mpc.param.yaml
+@@ -57,8 +57,8 @@
+ 
+     # -- vehicle model --
+     vehicle_model_type: "kinematics" # vehicle model type for mpc prediction. option is kinematics, kinematics_no_delay, and dynamics
+-    input_delay: 0.24                # steering input delay time for delay compensation
+-    vehicle_model_steer_tau: 0.27     # steering dynamics time constant (1d approximation) [s]
++    input_delay: 0.03                # {OVERRIDE: Isaac virtual steering applies at once} steering input delay time for delay compensation
++    vehicle_model_steer_tau: 0.05     # {OVERRIDE: Isaac virtual steering applies at once} steering dynamics time constant (1d approximation) [s]
+     steer_rate_lim_dps_list_by_curvature: [40.0, 50.0, 60.0]            # steering angle rate limit list depending on curvature [deg/s]
+     curvature_list_for_steer_rate_lim: [0.001, 0.002, 0.01]              # curvature list for steering angle rate limit interpolation in ascending order [/m]
+     steer_rate_lim_dps_list_by_velocity: [60.0, 50.0, 40.0]             # steering angle rate limit list depending on velocity [deg/s]
+diff --git a/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml b/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
+index 372ea454..eabc4fb4 100644
+--- a/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
++++ b/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
+@@ -23,7 +23,7 @@
+ 
+     # state transition
+     drive_state_stop_dist: 0.5
+-    drive_state_offset_stop_dist: 1.0
++    drive_state_offset_stop_dist: 0.3 # {OVERRIDE: behavior_path_planner set_goal sometimes gives the pre-goal point 0 velocity for one cycle; with 1.0 that transient stop latches STOPPING and the robot stops 0.76 m short}
+     stopping_state_stop_dist: 0.49 # {OVERRIDE}
+     stopped_state_entry_duration_time: 0.1
+     stopped_state_entry_vel: 0.01
+diff --git a/autoware_launch/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml b/autoware_launch/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml
+index 5faa34af..a0c23b2b 100644
+--- a/autoware_launch/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/common/autoware_velocity_smoother/velocity_smoother.param.yaml
+@@ -59,7 +59,7 @@
+     dense_resample_dt: 0.2              # resample time interval for dense sampling [s]
+     dense_min_interval_distance: 0.1    # minimum points-interval length for dense sampling [m]
+     sparse_resample_dt: 0.5             # resample time interval for sparse sampling [s]
+-    sparse_min_interval_distance: 4.0   # minimum points-interval length for sparse sampling [m]
++    sparse_min_interval_distance: 1.0   # {OVERRIDE: Isaac hospital freespace; at 4.0 the smoother keeps one point per 4 m beyond about 1.7 m ahead and its re-spline over an A* left-turn start makes a narrow curvature peak above the A* path itself (start to G2 recorded 0.79 and 0.98; offline Monte Carlo over 2000 perturbed lap starts max 1.050, 0.24 % over the validator MRM limit 1.0); with 1.0 the same samples peak at 0.675 (none over 0.9) and three closed-loop laps peak at 0.554} minimum points-interval length for sparse sampling [m]
+ 
+     # resampling parameters for post process
+     post_max_trajectory_length: 300.0        # max trajectory length for resampling [m]
+diff --git a/autoware_launch/config/planning/scenario_planning/common/costmap_generator.param.yaml b/autoware_launch/config/planning/scenario_planning/common/costmap_generator.param.yaml
+index bcf55d62..5f01a7ee 100644
+--- a/autoware_launch/config/planning/scenario_planning/common/costmap_generator.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/common/costmap_generator.param.yaml
+@@ -20,14 +20,14 @@
+     activate_by_scenario: false
+     grid_min_value: 0.0
+     grid_max_value: 1.0
+-    grid_resolution: 0.3
++    grid_resolution: 0.2 # {OVERRIDE: Isaac hospital freespace; 0.3 m cells let the A* goal check accept endpoints up to 0.25 m off and the footprint check lose up to 0.3 m; 0.2 m keeps 350 x 350 cells in the 70 m window}
+     grid_length_x: 70.0
+     grid_length_y: 70.0
+     grid_position_x: 0.0
+     grid_position_y: 0.0
+     maximum_lidar_height_thres: 2.5  # [m] when use_points is true, ignore points with a z value above this (in the vehicle_frame)
+     minimum_lidar_height_thres: 0.0  # [m] when use_points is true, ignore points with a z value bellow this (in the vehicle_frame)
+-    use_wayarea: true
++    use_wayarea: false # {OVERRIDE: Isaac freespace map keeps one dummy road lanelet outside the building only for routing; it must not become drivable space}
+     use_parkinglot: true
+     use_objects: true
+     use_points: true
+diff --git a/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml b/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml
+index 4e7ed0cd..d1e19079 100644
+--- a/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml
+@@ -14,7 +14,7 @@
+     backward_length_buffer_for_end_of_pull_out: 5.0
+     minimum_pull_over_length: 16.0
+ 
+-    refine_goal_search_radius_range: 7.5
++    refine_goal_search_radius_range: 2.0
+ 
+     # parameters for turn signal decider
+     turn_signal_intersection_search_distance: 30.0
+diff --git a/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/path_smoother/elastic_band_smoother.param.yaml b/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/path_smoother/elastic_band_smoother.param.yaml
+index a9e71368..4484c221 100644
+--- a/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/path_smoother/elastic_band_smoother.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/path_smoother/elastic_band_smoother.param.yaml
+@@ -19,7 +19,7 @@
+ 
+         clearance_for_fix: 0.0     # maximum optimizing range when applying fixing
+         clearance_for_joint: 0.1   # maximum optimizing range when applying jointing
+-        clearance_for_smooth: 0.1  # maximum optimizing range when applying smoothing
++        clearance_for_smooth: 0.05  # maximum optimizing range when applying smoothing
+ 
+       weight:
+         smooth_weight: 1.0
+diff --git a/autoware_launch/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml b/autoware_launch/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml
+index d62451ed..601062f8 100644
+--- a/autoware_launch/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml
+@@ -15,7 +15,7 @@
+   ros__parameters:
+     # -- Node Configurations --
+     planning_algorithm: "astar"  # options: astar, rrtstar
+-    waypoints_velocity: 5.0
++    waypoints_velocity: 3.0 # {OVERRIDE: Isaac hospital freespace mode drives at the lane speed limit 3 km/h so B5 lane and freespace runs are comparable (MPC and PID were tuned at 0.83 m/s)}
+     update_rate: 10.0
+     th_arrived_distance_m: 0.5
+     th_stopped_time_sec: 1.0
+@@ -23,20 +23,20 @@
+     th_course_out_distance_m: 1.0
+     th_obstacle_time_sec: 1.0
+     vehicle_shape_margin_m: 0.4 # {OVERRIDE}
+-    replan_when_obstacle_found: true
++    replan_when_obstacle_found: false # {OVERRIDE: Isaac freespace map is static (parking_lot polygons, no perception); a replan stops trajectory output for 1 s or more and the 1 s /planning/trajectory monitor then forces MRM}
+     replan_when_course_out: true
+ 
+     # -- Configurations common to the all planners --
+     # base configs
+     time_limit: 30000.0
+-    max_turning_ratio: 0.5 # ratio of actual turning limit of vehicle
+-    turning_steps: 1
++    max_turning_ratio: 0.35 # {OVERRIDE: Isaac hospital freespace, measured with forward search; at 0.5 (min radius 1.10 m) a closed-loop lap left the planned path by 0.17 m on max-steer arcs and the validator curvature reached 0.93 (MRM limit 1.0) on the G4-G5 U-turn and the G6-G1 shift; 0.35 (min radius 1.60 m) keeps all 46 nominal and perturbed-start plans within limits with curvature 0.60 and end error 0.13 m}
++    turning_steps: 6 # {OVERRIDE: with 1 the hospital legs loop and reverse (G4-G5 77.6 m, 16 switches); with backward search, 6 (steering step 2.3 deg, radii 9.8 to 1.6 m) with angle_goal_range 3.0 keeps the 46 nominal and perturbed-start plans 0.35 m or more from obstacles versus 0.19 m for 3 with 6.0, and a closed-loop lap kept 0.36 m}
+     # search configs
+     theta_size: 120
+-    angle_goal_range: 6.0
+-    lateral_goal_range: 0.5
++    angle_goal_range: 3.0 # {OVERRIDE: Isaac hospital freespace with backward search; the goal window is checked at the robot start, so 3.0 (half 1.5 deg) bounds the yaw offset of the first plan node to 1.49 deg in 46 nominal and perturbed-start plans (2.82 deg with 6.0), tested with turning_steps 6}
++    lateral_goal_range: 0.2 # {OVERRIDE: Isaac hospital freespace with backward search; the lateral window is checked at the robot start, so 0.2 (half 0.1 m) keeps the first plan point within 0.077 m of the robot in 46 nominal and perturbed-start plans (0.204 m with 0.5, past the 0.15 m plan lateral limit since the robot cannot move sideways), and a closed-loop lap kept the plan lateral error at 0.113 m}
+     longitudinal_goal_range: 1.0
+-    curve_weight: 0.5
++    curve_weight: 1.0 # {OVERRIDE: Isaac hospital freespace, measured with forward search; with smoothness 8 and max_turning_ratio 0.35, 0.5 breaks the end-error limit on a perturbed G6-G1 start (0.27 m) and 1.0 keeps all 46 plans within limits}
+     reverse_weight: 0.7
+     direction_change_weight: 2.0
+     # costmap configs
+@@ -44,14 +44,14 @@
+ 
+     # -- A* search Configurations --
+     astar:
+-      search_method: "forward"  # options: forward, backward
++      search_method: "backward" # {OVERRIDE: Isaac hospital freespace; forward search accepts an end node up to 3 deg off the goal yaw and often ends its last turn under 1.5 m before the goal, where MPC copies the end curvature, so a closed-loop lap stopped 5.6 and 5.1 deg off at G3 and G6; backward search starts at the exact goal pose, so all 46 nominal and perturbed-start plans end on the goal yaw with the last turn 3.5 m or more before the goal and a closed-loop lap stopped 0.54 deg off at most; the goal window then applies at the start, see turning_steps, angle_goal_range and lateral_goal_range}
+       only_behind_solutions: false
+-      use_back: true
++      use_back: false # {OVERRIDE: Isaac phase 1 drives forward only until the isaac_interface reverse acceleration fix is validated in closed loop}
+       adapt_expansion_distance: true
+       expansion_distance: 0.5
+-      near_goal_distance: 3.0
++      near_goal_distance: 5.0 # {OVERRIDE: Isaac hospital freespace with backward search; the goal lateral cost then covers the last 5 m before the goal, so all 46 nominal and perturbed-start plans end their last turn 3.5 m or more before the goal (with 3.0 one plan ends it 1.5 m before and is predicted 2.0 deg off)}
+       distance_heuristic_weight: 2.0
+-      smoothness_weight: 0.5
++      smoothness_weight: 8.0 # {OVERRIDE: Isaac hospital freespace, measured with forward search; with 0.5 the A* path zigzags before the goal (31 of 46 nominal and perturbed-start plans flip yaw in the last 2.5 m, the closed-loop start to G2 stopped 7.2 deg off); with max_turning_ratio 0.35, 8 gives 15 of 46 and the widest perturbed-start clearance floor 0.25 m among weights whose plans all keep clearance, curvature and end-error limits (12 flips 13 of 46 but drops the floor to 0.19 m)}
+       obstacle_distance_weight: 1.75
+       goal_lat_distance_weight: 5.0
+ 
+diff --git a/autoware_launch/config/system/diagnostics/autoware-isaac.yaml b/autoware_launch/config/system/diagnostics/autoware-isaac.yaml
+new file mode 100644
+index 00000000..0ca6ca5d
+--- /dev/null
++++ b/autoware_launch/config/system/diagnostics/autoware-isaac.yaml
+@@ -0,0 +1,3 @@
++# Isaac Sim: the diagnostic graph is kept in autoware_isaac_interface (Issac_Autoware src/manipulator)
++files:
++  - { path: $(find-pkg-share autoware_isaac_interface)/config/diagnostics/autoware-isaac.yaml }
+diff --git a/autoware_launch/launch/e2e_simulator.launch.xml b/autoware_launch/launch/e2e_simulator.launch.xml
+index 79af9db8..a38495d9 100644
+--- a/autoware_launch/launch/e2e_simulator.launch.xml
++++ b/autoware_launch/launch/e2e_simulator.launch.xml
+@@ -6,7 +6,7 @@
+   <arg name="vehicle_model" default="sample_vehicle" description="vehicle model name"/>
+   <arg name="sensor_model" default="sample_sensor_kit" description="sensor model name"/>
+   <arg name="data_path" default="$(env HOME)/autoware_data/ml_models" description="packages data and artifacts directory path"/>
+-  <arg name="simulator_type" default="awsim" description="select the simulator type ('awsim' or 'carla')"/>
++  <arg name="simulator_type" default="awsim" description="select the simulator type ('awsim', 'carla' or 'isaac')"/>
+   <arg name="launch_simulator_interface" default="true" description="launch simulator interface (e.g. autoware_carla_interface when simulator_type is 'carla')"/>
+ 
+   <!-- launch module preset -->
+@@ -48,6 +48,10 @@
+     <group scoped="false" if="$(equals $(var simulator_type) 'carla')">
+       <include file="$(find-pkg-share autoware_carla_interface)/launch/autoware_carla_interface.launch.xml"/>
+     </group>
++    <!-- Isaac Sim: every Isaac-specific setting lives in autoware_isaac_interface (Issac_Autoware src/manipulator) -->
++    <group scoped="false" if="$(equals $(var simulator_type) 'isaac')">
++      <include file="$(find-pkg-share autoware_isaac_interface)/launch/autoware_isaac_interface.launch.xml"/>
++    </group>
+   </group>
+ 
+   <group scoped="false">
+diff --git a/tier4_universe_launch/tier4_planning_launch/launch/scenario_planning/parking.launch.xml b/tier4_universe_launch/tier4_planning_launch/launch/scenario_planning/parking.launch.xml
+index c4b4be31..edb3a202 100644
+--- a/tier4_universe_launch/tier4_planning_launch/launch/scenario_planning/parking.launch.xml
++++ b/tier4_universe_launch/tier4_planning_launch/launch/scenario_planning/parking.launch.xml
+@@ -1,6 +1,8 @@
+ <launch>
+   <arg name="input_objects_topic_name" default="/perception/object_recognition/objects"/>
+   <arg name="input_pointcloud_topic_name" default="/perception/obstacle_segmentation/pointcloud"/>
++  <!-- Isaac Sim: false lets autoware_isaac_interface yaw_first_planner publish the same parking topics instead -->
++  <arg name="launch_freespace_planner" default="true"/>
+ 
+   <!-- parking scenario -->
+   <group if="$(var launch_parking_module)">
+@@ -21,7 +23,7 @@
+         <extra_arg name="use_intra_process_comms" value="false"/>
+       </composable_node>
+ 
+-      <composable_node pkg="autoware_freespace_planner" plugin="autoware::freespace_planner::FreespacePlannerNode" name="freespace_planner" namespace="">
++      <composable_node pkg="autoware_freespace_planner" plugin="autoware::freespace_planner::FreespacePlannerNode" name="freespace_planner" namespace="" if="$(var launch_freespace_planner)">
+         <!-- topic remap -->
+         <remap from="~/input/route" to="/planning/mission_planning/route"/>
+         <remap from="~/input/scenario" to="/planning/scenario_planning/scenario"/>

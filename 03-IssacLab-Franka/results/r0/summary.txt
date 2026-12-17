@@ -1,0 +1,17 @@
+2026-10-24 17:34:24 ours s1 rc=0 39s
+EVAL task=FrankaMM-Lift-Cube-ContribEval-v0 seed=1 envs=4096 success=99.93% (95% CI 99.78-99.98) lifted=99.93% ended_early=0
+EVAL policy obs object_position - gt: max |err| 0.000e+00 m, rms 0.000e+00 m
+EVAL csv ~/Jazzy/Isaac/logs/r0/ours_s1.csv
+2026-10-24 17:34:57 contrib s1 rc=0 33s
+EVAL task=IsaacContrib-Lift-Cube-Franka seed=1 envs=4096 success=99.93% (95% CI 99.78-99.98) lifted=99.93% ended_early=0
+EVAL policy obs object_position - gt: max |err| 0.000e+00 m, rms 0.000e+00 m
+EVAL csv ~/Jazzy/Isaac/logs/r0/contrib_s1.csv
+2026-10-24 17:35:29 ours s2 rc=0 32s
+EVAL task=FrankaMM-Lift-Cube-ContribEval-v0 seed=2 envs=4096 success=100.00% (95% CI 99.91-100.00) lifted=100.00% ended_early=0
+EVAL policy obs object_position - gt: max |err| 0.000e+00 m, rms 0.000e+00 m
+EVAL csv ~/Jazzy/Isaac/logs/r0/ours_s2.csv
+2026-10-24 17:36:01 contrib s2 rc=0 32s
+EVAL task=IsaacContrib-Lift-Cube-Franka seed=2 envs=4096 success=100.00% (95% CI 99.91-100.00) lifted=100.00% ended_early=0
+EVAL policy obs object_position - gt: max |err| 0.000e+00 m, rms 0.000e+00 m
+EVAL csv ~/Jazzy/Isaac/logs/r0/contrib_s2.csv
+DONE

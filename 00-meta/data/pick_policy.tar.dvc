@@ -1,0 +1,5 @@
+outs:
+- md5: 14f19b534baf5df6661123ec4cd50b49
+  size: 624640
+  hash: md5
+  path: pick_policy.tar

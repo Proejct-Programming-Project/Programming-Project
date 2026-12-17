@@ -1,0 +1,41 @@
+# CGTrader 병원 부지 순환로의 바깥 차선 지도 설계 (반시계, 한 방향 한 차선). 좌표 = Isaac world = Autoware map [m]
+# make_site (isaac_scenes/config/site/hospital_site.yaml) 의 도로 중심선 (x 135–249.5, y −46.25..24.75, R 12) 을 바깥으로
+# 1.75 m 민 동심 고리라 Isaac 차도의 오른쪽 차선 중심과 겹친다. 2026-11-06 무인 런 S6.
+occupancy_pcd: ~/Jazzy/Autoware/maps/hospital_site/pointcloud_map.pcd # sitegen/site_pcd.py 가 부지 표면에서 뽑은 점군
+obstacle_z: [0.2, 1.8] # 실외: 연석·인도 (0.15 m) 는 장애물이 아니다
+lane_width: 3.5 # [m] 차선 폭 (차도 7 m 의 반)
+centerline_step: 0.5
+max_lanelet_length: 10.0
+corner_split_deg: 45.0
+speed_limit: 3 # [km/h] (로봇 최대 0.6 m/s)
+robot: { length: 0.96, width: 0.793 }
+limits:
+  min_radius: 1.5
+  max_curvature: 0.67
+  robot_clearance: 0.45
+  bound_clearance: 0.25
+  coarse_dev: 0.25
+  goal_end_margin: 1.0
+  require_ceiling: false # 실외 (천장 없음)
+loop: # 바깥 차선 중심 꼭짓점 [x, y, 필렛 반경], 남서 → 남동 → 북동 → 북서. s = 0 은 북서 호 출구 (133.25, 12.75), 남쪽으로
+  - [133.25, -48.0, 13.75]
+  - [251.25, -48.0, 13.75]
+  - [251.25, 26.5, 13.75]
+  - [133.25, 26.5, 13.75]
+splits: # 출발 lanelet 을 짧게, 목표마다 앞뒤 3 m 에서 잘라 목표가 6 m lanelet 가운데에 오게
+  - [133.25, 8.0]
+  - [189.25, -48.0]
+  - [195.25, -48.0]
+  - [251.25, -13.75]
+  - [251.25, -7.75]
+  - [213.0, 26.5]
+  - [207.0, 26.5]
+  - [153.0, 26.5]
+  - [147.0, 26.5]
+start: [133.25, 10.0, -90.0] # 서쪽 변, 남쪽으로
+goals:
+  G1: [192.25, -48.0, 0.0] # 남쪽 변 가운데, 동쪽으로
+  G2: [251.25, -10.75, 90.0] # 동쪽 변 가운데, 북쪽으로
+  G3: [210.0, 26.5, 180.0] # 북쪽 변 승하차 구간 동쪽 끝, 서쪽으로
+  G4: [150.0, 26.5, 180.0] # 북쪽 변 서쪽, 서쪽으로
+route: [G1, G2, G3, G4]

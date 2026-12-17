@@ -1,0 +1,76 @@
+# 장애물 라벨링용 사진 촬영 설정 (2026-11-29 무인 런 ②, 계획 D5–D8). obstacle_capture.py 가 읽는다
+assets_root: ~/Jazzy/Isaac/assets/site_lib_obs  # git 밖. 병원 소품·사람 자산 사본 + 소품 재질 MDL 모듈 (OmniUe4*). 공용 site_lib 에 모듈을 두면
+# 병원 장면 렌더가 바뀌어 약국 태그 검출이 흔들려서 (2026-11-29 싣기 시험, 옛 정책 검출 실패 2/9 → 모듈 없이 0/9) 촬영 전용 사본에만 둔다
+props:  # 클래스 → 자산 (assets_root 상대). 클래스 이름·번호는 obstacles/obstacle_sampler.CLASSES
+  wheelchair: [Isaac/Environments/Hospital/Props/SM_WheelChair_01a.usd]
+  bed: [Isaac/Environments/Hospital/Props/SM_HospitalBed_01b.usd, Isaac/Environments/Hospital/Props/SM_HospitalBed_02d.usd]
+  gurney: [Isaac/Environments/Hospital/Props/SM_Gurney_01a.usd]
+  cart: [Isaac/Environments/Hospital/Props/SM_SupplyCart_01e.usd, Isaac/Environments/Hospital/Props/SM_SupplyCart_02a.usd,
+         Isaac/Environments/Hospital/Props/SM_GasCart_01b.usd]
+  chair: [Isaac/Environments/Hospital/Props/SM_Chair_01a.usd, Isaac/Environments/Hospital/Props/SM_Chair_02a.usd]
+  trash_can: [Isaac/Environments/Hospital/Props/SM_TrashCan.usd]
+  wet_floor_sign: [Isaac/Environments/Hospital/Props/S_WetFloorSign.usd]
+  water_dispenser: [Isaac/Environments/Hospital/Props/SM_WaterDispenser_01a.usd]
+  person: [Isaac/People/Characters/F_Medical_01/F_Medical_01.usd, Isaac/People/Characters/M_Medical_01/M_Medical_01.usd,
+           Isaac/People/Characters/F_Business_02/F_Business_02.usd,
+           Isaac/People/Characters/male_adult_construction_05_new/male_adult_construction_05_new.usd,
+           Isaac/People/Characters/original_female_adult_medical_01/female_adult_medical_01.usd,
+           Isaac/People/Characters/original_male_adult_medical_01/male_adult_medical_01.usd,
+           Isaac/People/Characters/original_female_adult_business_02/female_adult_business_02.usd,
+           Isaac/People/Characters/original_male_adult_construction_05/male_adult_construction_05.usd]
+copies: 2  # 자산마다 미리 놓는 사본 (쓰지 않을 때는 바닥 아래에 두고 장면마다 골라 옮긴다)
+person_pose:  # 사람 자산 기본 자세는 T자 (Reallusion 골격이라 Isaac 동작 애니메이션과 관절 이름이 안 맞음, 11-29 확인).
+  # obstacles/make_person_pose.py 가 만든 팔 내린 정지 자세 (<dir>/<사람>_<variant>.usda) 를 사본마다 번갈아 골격에 묶는다
+  dir: Isaac/People/Poses
+  variants: [stand, stand2]  # stand = 팔 78° 아래·8° 앞, stand2 = 65° 아래·25° 앞
+interior_kinds:  # 병원 실내 소품 이름 앞부분 (site/interior.usda Props/<종류>_<번호>) → 클래스. 이미 놓인 가구에도 라벨을 단다
+  wheelchair: wheelchair
+  bed: bed
+  bed2: bed  # SM_HospitalBed_02d (검사실·응급실)
+  gurney: gurney
+  supply_cart: cart
+  supply_cart2: cart
+  gas_cart: cart
+  chair: chair
+  chair2: chair
+  waiting_bench: chair  # 대기 벤치·대기 의자도 '의자' (앉는 가구는 모두 의자, 안내문과 같음)
+  waiting: chair
+  trash: trash_can
+  wet_sign: wet_floor_sign
+  water: water_dispenser
+image: { width: 1280, height: 720, hfov_deg: 90.0, jpeg_quality: 95 }
+camera: { height: [0.4, 1.2], pitch_down_deg: [0.0, 25.0], dist: [1.5, 7.0], yaw_jitter_deg: 25.0, body_r: 0.3 }  # 로봇 앞 카메라 시점 (D6)
+scene:
+  n_obstacles: [1, 6]  # 장면마다 놓는 장애물 수 (클래스를 고르게 뽑고, 같은 클래스 안에서 자산을 고른다)
+  gap: 0.15  # [m] 장애물·막힌 곳 사이 여유
+  settle_frames: 14  # 바꾼 뒤 렌더가 가라앉을 때까지 (YOLO B 측정값, smoke 에서 다시 본다)
+  min_px_keep: 400  # 라벨 장애물 중 하나라도 이만큼 보여야 사진을 남긴다
+  min_px_label: 100  # 정답지에 넣는 물체의 보이는 화소 하한 (안내문 '그리지 않는다' 기준과 같음)
+  max_tries: 20  # 한 장을 얻으려고 장면을 다시 뽑는 횟수
+textures:  # 빈 공간 바닥 텍스처. NVIDIA 바닥 재질 (잔디·아스팔트·포장석·콘크리트·이끼) 바탕색만 (병원 소품 아틀라스·재질 미리보기 그림은 바닥에 큰 검은 도형이 생겨 뺌, smoke 11-29)
+  root: ~/Jazzy/Isaac/assets/site_lib/NVIDIA/Materials
+  include: "(?i)(basecolor|_diff\\.)"
+  exclude: "(?i)(normal|_orm|mask|multi)"
+empty:  # 빈 공간 (바닥 + 하늘)
+  region: [-8.0, 8.0, -8.0, 8.0]
+  floor_half: 30.0  # [m]
+  floor_texture_prob: 0.6
+  switch_every: 25  # HDRI·바닥 텍스처는 이 장마다 바꾼다 (파일 읽기 시간), 색·조명 방향·돔 회전은 장마다
+  dome_intensity: [600.0, 1800.0]
+  sun_intensity: [1000.0, 4000.0]
+  sun_elevation_deg: [20.0, 80.0]
+  hdris:
+    - ~/Jazzy/Isaac/assets/sky/noon_grass.hdr
+    - ~/Jazzy/Isaac/IsaacSim_6.1.0/extscache/omni.kit.widget.material_preview-1.1.3+107.3/data/photo_studio_01_4k.hdr
+    - ~/Jazzy/Isaac/IsaacSim_6.1.0/extscache/omni.kit.window.usd_paths-1.0.9+00c488ae/data/sunflowers.hdr
+    - ~/Jazzy/Isaac/IsaacSim_6.1.0/extscache/omni.usd.libs-1.0.3+00c488ae.lx64.r.cp312/bin/usd/hdx/resources/textures/StinsonBeach.hdr
+hospital:  # 병원 1층 실내 (CGTrader 부지 + interior 층, git 밖)
+  usd: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/hospital_site.usda
+  rooms_json: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/site/rooms.json
+  interior: /World/Map/Site/Interior
+  extra_regions:  # 방 목록에 없는 열린 곳 (config/site/hospital_site.yaml 주석의 범위)
+    병동 복도: [104.0, 152.0, 69.75, 76.25]
+    로비: [176.7, 205.7, 62.4, 78.2]
+    병동 입구 대기: [155.0, 176.0, 62.0, 69.6]
+  wall_margin: 0.2  # [m] 영역 사각형 안쪽 여유
+  light_scale: [0.5, 1.5]  # 실내 조명 세기 배율 (장마다)

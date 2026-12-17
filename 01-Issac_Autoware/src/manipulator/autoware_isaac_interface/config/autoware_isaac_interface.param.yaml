@@ -1,0 +1,9 @@
+# autoware_isaac_interface 설정. wheel_base·max_steer_angle 은 <vehicle_model>_description 의 vehicle_info.param.yaml 에서 받는다.
+/**:
+  ros__parameters:
+    command_mode: "ackermann" # ackermann (M1 가상 Ackermann, ωz = v·tan(δ)/L) | holonomic (후속)
+    auto_initialize: true # 시작 때 Isaac 정답 위치로 /api/localization/initialize 를 부른다
+    localization_mode: "truth" # truth: 측위 출력을 Isaac 정답으로 낸다 | ndt: Autoware NDT·EKF 에 맡긴다 (런치 인자 localization_mode 로 덮는다)
+    accel_lowpass_gain: 0.5 # /localization/acceleration 유한차분 저역통과 (CARLA interface 의 twist2accel 과 같은 값)
+    pose_covariance: 0.0001 # /localization/kinematic_state 의 x·y·yaw 분산 (정답 위치라 작게)
+    max_speed_gap: 0.3 # [m/s] 가속도를 적분한 속도 명령이 실제 속도에서 벌어질 수 있는 폭 (막히거나 미끄러질 때 누적 방지)

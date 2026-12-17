@@ -1,0 +1,28 @@
+# v4 판 (2026-11-29 무인 런, 결정 D3): pick_g2.yaml 의 사본에 정책만 v4d (히스테리시스 그리퍼) 로 바꿨다. 기본 설정은 그대로 둔다
+# G2 홀 '가서 집기' 시나리오. 장면 앱 pick_scene.py 와 임무 노드 pick_mission 이 같이 읽는다 (좌표는 지도 = Isaac world)
+table:
+  center: [8.05, 6.16]        # [m] 탁자 중심. G2 정차 (8.05, 5.13, 90°) + 앞끝 0.48 + 틈 0.05 + 깊이/2 0.5
+  yaw_deg: 90.0               # 탁자 안쪽 방향 (로봇은 −yaw 쪽 앞변 앞에 선다)
+  size: [1.0, 1.6, 0.72]      # [m] 깊이 · 폭 · 높이 (학습 탁자와 같음, 윗면 0.72)
+  color: [0.62, 0.55, 0.45]
+  shape: legs                 # legs = 윗판 + 다리 4개 (A0 결정, 통짜는 지도에 없는 앞면이 NDT 종 편향 6.5 mm), solid = 학습과 같은 통짜
+  top: 0.04                   # [m] 윗판 두께 (legs)
+  leg: 0.05                   # [m] 다리 단면 한 변 (legs)
+  leg_inset: 0.03             # [m] 다리를 모서리에서 안쪽으로 (legs)
+stop:                         # 정차 자세 = pick_geometry.stop_pose_for
+  gap: 0.05                   # [m] 예상 실제 정차 틈 (앞변과 차체 가장 앞 모서리, 학습 정의 0.48 cos|ψ| + 0.3965 sin|ψ|). 큐브 배치·관절 뿌리 기준
+  goal_gap: 0.01              # [m] Autoware 목표 틈. Nav2 가 정답에서 4.1 cm 덜 가서 (A0) 실제 ≈ 0.05
+  lateral: 0.0
+  heading_deg: 0.0
+cube:                         # 시도마다 panda_link0 기준 반경·방위와 world yaw 를 무작위로 (P0 미션 분포)
+  radius: [0.45, 0.55]
+  bearing_deg: 15.0
+  yaw_deg: 45.0
+  drop: 0.005                 # [m] 탁자 윗면 + 반변 위에 이만큼 띄워 놓는다 (학습 리셋과 같음)
+policy:
+  npz: ~/Jazzy/Isaac/logs/pick/policy/v4d_s1_model7995.npz  # 떨림 고친 v4d 정책 (2026-11-29 무인 런, 포화 38% → 0.04%, 저크 −79%)
+  gripper_hysteresis: 1.0  # v4b 이후 정책은 히스테리시스 그리퍼로 학습했다 (pick_policy.Gripper, npz 에도 적힘)
+  steps: 359                  # 정책 step 수 (물리 1/60 s 마다 한 번, 학습 평가 rollout 과 같은 360 − 1)
+perception:
+  marker_detect: ~/Jazzy/Isaac/franka_mm_lab/source/franka_mm/franka_mm/perception_core/marker_detect.py
+  tag_png: ~/Jazzy/Isaac/logs/pick/assets/tag36h11_0.png    # 없으면 marker_detect.tag_image(0, 40) 로 만든다

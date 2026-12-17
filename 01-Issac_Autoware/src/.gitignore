@@ -1,0 +1,11 @@
+# Ignore everything in this folder and all subdirectories
+*
+
+# EXCEPT: Re-include the necessary files.
+!README.md
+!.gitignore
+
+# Our mobile manipulator code (Isaac scenes, interface, vehicle model). Upstream sub-repos stay ignored.
+!manipulator/
+!manipulator/**
+manipulator/**/__pycache__/

@@ -1,0 +1,7 @@
+[core]
+    analytics = false
+    remote = gdrive
+['remote "gdrive"']
+    url = ../../Data/Drive/gdrive/project_dvc
+['remote "onedrive"']
+    url = onedrive_remote

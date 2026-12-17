@@ -1,0 +1,507 @@
+<!doctype html>
+<!-- 목적지 웹 페이지: 지도 위 지점을 누르면 goal_web 노드가 그 지점까지 자동으로 달리게 한다. 켜져 있으면 Isaac 실시간 화면과 배달 한 건·다시 채우기 (외부 라이브러리 없음) -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>목적지</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1f2933; --muted: #6b7280; --line: #e3e6ea;
+    --place: #1c7ed6; --dest: #e8590c; --go: #2b8a3e; --stop: #e03131;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .chip { padding: 2px 9px; border-radius: 999px; background: #eef1f4; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .chip.ok { background: #e6f4ea; color: #2b7a3d; }
+  .chip.warn { background: #fff4e5; color: #b35c00; }
+  .chip.bad { background: #fdecec; color: #c92a2a; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #left { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #live { position: relative; display: none; background: #111; border-bottom: 1px solid var(--line); }
+  #live img { display: block; width: 100%; max-height: 44vh; object-fit: contain; background: #111; }
+  #live .cap { position: absolute; top: 6px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; }
+  #live .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ddd; font-size: 13px; }
+  #mapwrap { position: relative; flex: 1; min-width: 0; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  canvas.hot { cursor: pointer; }
+  .mapbtns { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .mapbtns button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+    color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .legend { position: absolute; left: 12px; bottom: 12px; background: rgba(255,255,255,.92); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; }
+  aside { width: 300px; background: var(--panel); border-left: 1px solid var(--line); padding: 14px 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    #mapwrap { flex: none; height: 56vh; }
+    aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  h2 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+  .big { font-size: 17px; font-weight: 700; }
+  .route { color: var(--muted); font-size: 13px; margin-top: 4px; word-break: keep-all; }
+  .msg { margin-top: 6px; font-size: 13px; }
+  .msg.ok { color: var(--go); }
+  .msg.bad { color: var(--stop); }
+  #stop { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--stop); color: #fff; font-size: 16px;
+    font-weight: 700; cursor: pointer; }
+  #stop:active { filter: brightness(.92); }
+  .places { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .places button { padding: 9px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+    font: inherit; cursor: pointer; }
+  .places button:hover:not(:disabled) { border-color: var(--place); color: var(--place); }
+  .places button.dest { border-color: var(--dest); color: var(--dest); font-weight: 700; }
+  .places button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(31,41,51,.94); color: #fff;
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
+    max-width: 90%; text-align: center; }
+  #toast.show { opacity: 1; }
+  #toast.bad { background: rgba(201,42,42,.95); }
+  #deliver { display: none; }
+  .pick { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .pick button { flex: 1; min-width: 64px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+    color: var(--ink); font: inherit; cursor: pointer; }
+  .pick button.sel { border-color: var(--dest); color: var(--dest); font-weight: 700; box-shadow: inset 0 0 0 1px var(--dest); }
+  .pick button:disabled { opacity: .4; cursor: not-allowed; text-decoration: line-through; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .row { display: flex; gap: 6px; }
+  .row button { flex: 1; padding: 10px 6px; border: 0; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+  #d-go { background: var(--go); color: #fff; }
+  #d-refill { background: #eef1f4; color: var(--ink); }
+  .row button:disabled { opacity: .45; cursor: not-allowed; }
+  .sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>목적지</h1>
+  <div class="chips">
+    <span id="c-link" class="chip">연결 -</span><span id="c-loc" class="chip">측위 -</span>
+    <span id="c-mode" class="chip">모드 -</span><span id="c-route" class="chip">경로 -</span>
+  </div>
+</header>
+<main>
+  <div id="left">
+  <div id="live">
+    <img id="live-img" alt="Isaac 실시간 화면">
+    <span class="cap" style="left:6px">Isaac · 위에서</span><span class="cap" style="left:50.5%">Isaac · 3인칭</span>
+    <div id="live-wait" class="wait">Isaac 화면을 기다리는 중</div>
+  </div>
+  <div id="mapwrap">
+    <canvas id="map"></canvas>
+    <div class="mapbtns">
+      <button id="zin" title="확대">+</button><button id="zout" title="축소">−</button><button id="fit" title="지점 전체 보기">⤢</button>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:#d3e8d9;border:1px solid #b9d6c1"></i>갈 수 있는 곳</span>
+      <span><i class="sw" style="background:#545c68"></i>장애물</span>
+      <span><i class="sw" style="background:#fff;border:3px solid #1c7ed6;border-radius:50%"></i>지점</span>
+      <span><i class="sw" style="background:#2f9e44"></i>로봇</span>
+      <span><i class="sw" style="background:#1971c2;height:3px"></i>계획 경로</span>
+    </div>
+    <div id="toast"></div>
+  </div>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>지금</h2>
+      <div id="m-title" class="big">연결 중</div>
+      <div id="m-route" class="route"></div>
+      <div id="m-msg" class="msg"></div>
+    </div>
+    <button id="stop">멈추기</button>
+    <div id="deliver" class="card">
+      <h2>배달 (한 건)</h2>
+      <div class="sub">물건</div>
+      <div id="d-cubes" class="pick"></div>
+      <div class="sub">방</div>
+      <div id="d-rooms" class="pick"></div>
+      <div class="row"><button id="d-go">배달</button><button id="d-refill">다시 채우기</button></div>
+      <div id="d-msg" class="msg"></div>
+      <p class="hint" id="d-hint"></p>
+    </div>
+    <div>
+      <h2>지점</h2>
+      <div id="places" class="places"></div>
+      <p class="hint">지도의 점이나 버튼을 누르면 그 지점으로 바로 출발합니다. 멀면 다른 지점을 거쳐 가며, 구간마다 잠깐 멈춥니다.
+        주행 중에는 멈추기를 누른 뒤 다른 지점을 누릅니다.</p>
+    </div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("map"), ctx = cv.getContext("2d");
+let MAP = null, IMG = null, ST = null, view = null, hover = -1, online = false;
+let selCube = null, selRoom = null;
+const CUBE_COLOR = {"빨강": "#e03131", "초록": "#2f9e44", "파랑": "#1c7ed6"};
+
+// 받침 고르기: 받침이 없거나 ㄹ 이면 '로', 아니면 '으로' (영문·숫자는 읽는 소리로. 3 삼·6 육·0 영 만 '으로')
+function ro(w) {
+  const c = w.charCodeAt(w.length - 1) - 0xAC00;
+  if (c < 0 || c > 11171) return "360".includes(w.slice(-1)) ? "으로" : "로";
+  const j = c % 28;
+  return (j === 0 || j === 8) ? "로" : "으로";
+}
+
+function toast(text, bad) {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => { t.className = bad ? "bad" : ""; }, 3500);
+}
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+    const j = await r.json();
+    toast(j.message || (j.ok ? "보냈다" : "실패"), !j.ok);
+  } catch (e) {
+    toast("노드에 연결하지 못했다", true);
+  }
+}
+const go = name => post("/api/go", {place: name});
+
+// 보기 변환. 화면 가운데가 지도 (cx, cy) [m], 배율 s [px/m], 지도 y 는 위로
+const W = () => cv.clientWidth, H = () => cv.clientHeight;
+const sx = x => (x - view.cx) * view.s + W() / 2, sy = y => H() / 2 - (y - view.cy) * view.s;
+const wx = px => (px - W() / 2) / view.s + view.cx, wy = py => view.cy - (py - H() / 2) / view.s;
+
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(W() * d);
+  cv.height = Math.round(H() * d);
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  draw();
+}
+
+function fit() {
+  if (!MAP || !MAP.places.length) return;
+  const xs = MAP.places.map(p => p.x), ys = MAP.places.map(p => p.y), m = 20;
+  const x0 = Math.min(...xs) - m, x1 = Math.max(...xs) + m, y0 = Math.min(...ys) - m, y1 = Math.max(...ys) + m;
+  view = {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: Math.min(W() / (x1 - x0), H() / (y1 - y0))};
+  draw();
+}
+
+function zoom(f, px, py) {
+  if (!view) return;
+  const x = wx(px), y = wy(py);
+  view.s = Math.min(80, Math.max(0.3, view.s * f));
+  view.cx = x - (px - W() / 2) / view.s;
+  view.cy = y + (py - H() / 2) / view.s;
+  draw();
+}
+
+function line(pts, color, width, dash) {
+  if (pts.length < 2) return;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.setLineDash(dash || []);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function draw() {
+  if (!view || !MAP) return;
+  ctx.fillStyle = "#eceef1";
+  ctx.fillRect(0, 0, W(), H());
+  if (IMG && IMG.complete && MAP.origin) {
+    const [ox, oy] = MAP.origin, [iw, ih] = MAP.size, r = MAP.res;
+    ctx.imageSmoothingEnabled = view.s < 8;
+    ctx.drawImage(IMG, sx(ox), sy(oy + ih * r), iw * r * view.s, ih * r * view.s);
+  }
+  for (const [a, b] of MAP.links) {
+    const p = MAP.places[a], q = MAP.places[b];
+    line([[p.x, p.y], [q.x, q.y]], "rgba(28,126,214,.45)", 2, [6, 5]);
+  }
+  const m = ST && ST.mission, robot = ST && ST.robot;
+  if (m) {
+    const pts = (robot ? [[robot.x, robot.y]] : []).concat(m.legs.slice(m.k).map(L => [L.x, L.y]));
+    line(pts, "rgba(232,89,12,.85)", 5);
+  }
+  if (ST && ST.plan) line(ST.plan, "#1971c2", 2.5);
+  const target = m && m.legs[m.k] ? m.legs[m.k].name : null;
+  MAP.places.forEach((p, i) => {
+    const X = sx(p.x), Y = sy(p.y), isDest = !!m && p.name === m.dest;
+    if (p.name === target) {
+      ctx.beginPath();
+      ctx.arc(X, Y, 17, 0, 2 * Math.PI);
+      ctx.strokeStyle = "rgba(232,89,12,.55)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(X, Y, i === hover ? 11 : 9, 0, 2 * Math.PI);
+    ctx.fillStyle = isDest ? "#e8590c" : "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = isDest ? "#c2410c" : "#1c7ed6";
+    ctx.stroke();
+    ctx.font = "600 13px system-ui, -apple-system, 'Noto Sans KR', sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(255,255,255,.95)";
+    ctx.strokeText(p.name, X + 14, Y - 12);
+    ctx.fillStyle = "#1f2933";
+    ctx.fillText(p.name, X + 14, Y - 12);
+  });
+  if (robot) {
+    const a = robot.yaw * Math.PI / 180, L = Math.max(13, 0.9 * view.s);
+    ctx.save();
+    ctx.translate(sx(robot.x), sy(robot.y));
+    ctx.rotate(-a);
+    ctx.beginPath();
+    ctx.moveTo(L, 0);
+    ctx.lineTo(-0.6 * L, 0.55 * L);
+    ctx.lineTo(-0.3 * L, 0);
+    ctx.lineTo(-0.6 * L, -0.55 * L);
+    ctx.closePath();
+    ctx.fillStyle = "#2f9e44";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function hit(px, py) {
+  let best = -1, bd = 16;
+  MAP.places.forEach((p, i) => {
+    const d = Math.hypot(sx(p.x) - px, sy(p.y) - py);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+
+// 끌어서 옮기기, 누르기, 두 손가락 확대
+const touches = new Map();
+let drag = null, pinch = null;
+const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+cv.addEventListener("pointerdown", e => {
+  if (!view) return;
+  cv.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  if (touches.size === 2) {
+    pinch = {d: spread(), s: view.s};
+    drag = null;
+  } else if (touches.size === 1) {
+    drag = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false};
+  }
+});
+cv.addEventListener("pointermove", e => {
+  if (!view) return;
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    zoom(pinch.s * spread() / pinch.d / view.s, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    return;
+  }
+  if (drag) {
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+    if (Math.hypot(dx, dy) > 5) drag.moved = true;
+    if (drag.moved) {
+      cv.classList.add("drag");
+      view.cx = drag.cx - dx / view.s;
+      view.cy = drag.cy + dy / view.s;
+      draw();
+    }
+    return;
+  }
+  const h = hit(e.offsetX, e.offsetY);
+  if (h !== hover) {
+    hover = h;
+    cv.classList.toggle("hot", h >= 0);
+    draw();
+  }
+});
+const release = e => {
+  touches.delete(e.pointerId);
+  if (touches.size < 2) pinch = null;
+  const d = drag;
+  drag = null;
+  cv.classList.remove("drag");
+  if (e.type === "pointerup" && d && !d.moved) {
+    const h = hit(e.offsetX, e.offsetY);
+    if (h >= 0) go(MAP.places[h].name);
+  }
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, {passive: false});
+$("zin").onclick = () => zoom(1.4, W() / 2, H() / 2);
+$("zout").onclick = () => zoom(1 / 1.4, W() / 2, H() / 2);
+$("fit").onclick = fit;
+$("stop").onclick = () => post("/api/stop");
+
+function chip(id, text, cls) {
+  const c = $(id);
+  c.textContent = text;
+  c.className = "chip" + (cls ? " " + cls : "");
+}
+
+function render() {
+  chip("c-link", online ? "노드 연결" : "노드 끊김", online ? "ok" : "bad");
+  const s = ST;
+  if (!s) return;
+  const loc = s.loc === "INITIALIZED";
+  chip("c-loc", loc ? "측위 됨" : "측위 " + (s.loc || "없음"), loc ? "ok" : "warn");
+  chip("c-mode", "모드 " + (s.mode || "-"), s.mode === "AUTONOMOUS" ? "ok" : "");
+  chip("c-route", "경로 " + (s.route || "-"));
+  const m = s.mission, l = s.last, msg = $("m-msg"), dj = s.deliver && s.deliver.job;
+  if (dj) {
+    $("m-title").textContent = `배달 일: ${dj.label}`;
+    $("m-route").textContent = dj.progress || "";
+    msg.textContent = (m ? `${m.dest}${ro(m.dest)} 가는 중 · ${m.k + 1}/${m.legs.length} 구간 · ${m.phase} · ` : `팔 ${s.arm || "-"} · `)
+      + `${dj.elapsed_s} s`;
+    msg.className = "msg";
+  } else if (m) {
+    $("m-title").textContent = `${m.dest}${ro(m.dest)} 가는 중`;
+    $("m-route").textContent = [m.from].concat(m.legs.map(L => L.name)).join(" → ");
+    msg.textContent = `${m.k + 1}/${m.legs.length} 구간 · ${m.phase}`;
+    msg.className = "msg";
+  } else if (!s.ready) {
+    $("m-title").textContent = "준비 중";
+    $("m-route").textContent = "";
+    msg.textContent = s.why || "";
+    msg.className = "msg";
+  } else {
+    $("m-title").textContent = "대기 중";
+    $("m-route").textContent = l ? `지난 임무 ${l.from} → ${l.dest} (${l.legs_done}/${l.legs} 구간)` : "";
+    msg.textContent = l ? l.message : "지점을 누르면 출발합니다";
+    msg.className = "msg" + (l ? (l.result === "done" ? " ok" : " bad") : "");
+  }
+  document.querySelectorAll(".places button").forEach(b => {
+    b.disabled = !!m || !s.ready || !!dj;
+    b.classList.toggle("dest", !!m && b.dataset.name === m.dest);
+  });
+  renderDeliver(s);
+  if (MAP && MAP.live) $("live-wait").style.display = s.live ? "none" : "flex";
+}
+
+function renderDeliver(s) {
+  const d = s.deliver;
+  if (!d || !MAP || !MAP.deliver) return;
+  const used = d.used || {}, got = d.got || {}, unknown = d.unknown || [];
+  document.querySelectorAll("#d-cubes button").forEach(b => {
+    const i = +b.dataset.id, gone = i in used || unknown.includes(i);
+    b.disabled = gone;
+    b.title = i in used ? `${used[i]} 에 배달함` : unknown.includes(i) ? "자리를 모름 (다시 채우기)" : "";
+    if (gone && selCube === i) selCube = null;
+    b.classList.toggle("sel", selCube === i);
+  });
+  document.querySelectorAll("#d-rooms button").forEach(b => {
+    const gone = b.dataset.name in got;
+    b.disabled = gone;
+    if (gone && selRoom === b.dataset.id) selRoom = null;
+    b.classList.toggle("sel", selRoom === b.dataset.id);
+  });
+  const block = d.block;
+  $("d-go").disabled = !!block || selCube === null || selRoom === null;
+  $("d-refill").disabled = !!block;
+  const dm = $("d-msg"), l = d.last;
+  if (d.job) {
+    dm.textContent = `도는 중: ${d.job.label} (${d.job.elapsed_s} s)`;
+    dm.className = "msg";
+  } else if (block) {
+    dm.textContent = block;
+    dm.className = "msg";
+  } else if (l) {
+    dm.textContent = `지난 일 ${l.n}: ${l.label} · ${l.message} (${l.elapsed_s} s)`;
+    dm.className = "msg" + (l.ok ? " ok" : " bad");
+  } else {
+    dm.textContent = selCube === null || selRoom === null ? "물건과 방을 고른 뒤 배달을 누릅니다" : "";
+    dm.className = "msg";
+  }
+}
+
+function setupDeliver() {
+  const D = MAP.deliver;
+  if (!D) return;
+  $("deliver").style.display = "block";
+  D.cubes.forEach(c => {
+    const b = document.createElement("button");
+    b.dataset.id = c.id;
+    b.innerHTML = `<i class="dot" style="background:${CUBE_COLOR[c.name] || "#868e96"}"></i>${c.name}`;
+    b.onclick = () => { selCube = selCube === c.id ? null : c.id; render(); };
+    $("d-cubes").appendChild(b);
+  });
+  D.rooms.forEach(r => {
+    const b = document.createElement("button");
+    b.dataset.id = r.id;
+    b.dataset.name = r.name;
+    b.textContent = r.name;
+    b.onclick = () => { selRoom = selRoom === r.id ? null : r.id; render(); };
+    $("d-rooms").appendChild(b);
+  });
+  $("d-go").onclick = () => post("/api/deliver", {cube: selCube, room: selRoom});
+  $("d-refill").onclick = () => post("/api/refill");
+  $("d-hint").textContent = `${D.home}에서 고른 큐브를 바구니에 싣고, 그 방 탁자에 놓은 뒤 ${D.home}${ro(D.home)} 돌아옵니다. `
+    + "한 회차에 방마다 한 건이고, 다 쓰면 다시 채우기로 큐브를 약국 탁자에 되돌립니다. 배달 중에는 이동 버튼이 꺼지고, "
+    + "멈추기는 배달 일을 끝냅니다 (팔이 하던 동작은 끝까지 갑니다).";
+}
+
+function setupLive() {
+  if (!MAP.live) return;
+  $("live").style.display = "block";
+  const img = $("live-img");
+  img.onerror = () => setTimeout(() => { img.src = "/live.mjpg?t=" + Date.now(); }, 2000);  // 스트림이 끊기면 다시 붙는다
+  img.src = "/live.mjpg";
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    ST = await r.json();
+    online = true;
+  } catch (e) {
+    online = false;
+  }
+  render();
+  draw();
+  setTimeout(poll, 200);
+}
+
+async function init() {
+  MAP = await (await fetch("/api/map", {cache: "no-store"})).json();
+  if (MAP.origin) {
+    IMG = new Image();
+    IMG.onload = draw;
+    IMG.src = "/map.png";
+  }
+  const box = $("places");
+  MAP.places.forEach(p => {
+    const b = document.createElement("button");
+    b.textContent = p.name;
+    b.dataset.name = p.name;
+    b.onclick = () => go(p.name);
+    box.appendChild(b);
+  });
+  setupLive();
+  setupDeliver();
+  resize();
+  fit();
+  poll();
+}
+
+window.addEventListener("resize", resize);
+new ResizeObserver(() => resize()).observe($("mapwrap"));  // 실시간 화면이 뜨면 지도 칸 높이가 바뀐다
+init().catch(() => { online = false; render(); toast("지도 정보를 받지 못했다", true); });
+</script>
+</body>
+</html>

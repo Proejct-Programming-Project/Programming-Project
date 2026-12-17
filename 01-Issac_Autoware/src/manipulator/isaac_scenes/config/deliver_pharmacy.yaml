@@ -1,0 +1,46 @@
+# 약국 → 입원실 A·B·C 배달 시나리오. 장면 앱 deliver_scene.py 와 임무 노드 deliver_mission 이 같이 읽는다 (좌표 = 지도 = Isaac world)
+rooms_json: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/site/rooms.json  # 탁자 기하 (site_interior tables, station 이름으로 찾음)
+stations:  # 정거장 = goal_web 지점 + 탁자. pose 는 지점 자리와 들어올 때 yaw (방 지도 place_links 도착 yaw, 정거장 시험 출발 자세)
+  pharmacy: { place: 약국, pose: [218.0, 70.0, -90.0] }
+  ward_a: { place: 입원실 A, pose: [144.0, 81.0, 0.0] }
+  ward_b: { place: 입원실 B, pose: [128.0, 81.0, 0.0] }
+  ward_c: { place: 입원실 C, pose: [112.0, 81.0, 180.0] }
+root: pharmacy  # 가상 관절 뿌리 = 이 정거장 가운데 도킹 자세 (집기는 여기서만 하고, 팔 쓰는 동안 베이스 마찰 0.1 이 관절 변위에 비례)
+spawn: [218.0, 70.0, -90.0]  # 시작 자세 (약국 지점)
+dock: # 도킹 (장면 앱이 정답 자세로 한다. 정밀 도킹 센서 가정)
+  gap: 0.05  # [m] 탁자 앞변과 차체 가장 앞 모서리 (학습 정의)
+  v_max: 0.5  # [m/s]
+  a_max: 0.3  # [m/s²]
+  v_slow: 0.05  # [m/s] 마지막 slow_dist 는 이 속도 이하
+  slow_dist: 0.15  # [m]
+  w_max: 0.5  # [rad/s]
+  alpha_max: 1.0  # [rad/s²]
+  force_xy: 2000.0  # [N] 도킹 중 x·y 구동 힘 한계 (주행 1e5)
+  lateral_keep: 0.08  # [m] 놓기 도킹은 도착한 옆 자리를 이 범위에서 그대로 쓴다 (뿌리에서 먼 관절의 작은 옆 보정이 붙음, N6 smoke)
+cubes: # 약국 탁자 위 자리 (탁자 좌표 옆 [m], 앞변에서 0.3 m 안쪽이 명목), 태그 id
+  - { tag: 0, station: pharmacy, lateral: -0.6 }
+  - { tag: 1, station: pharmacy, lateral: 0.0 }
+  - { tag: 2, station: pharmacy, lateral: 0.6 }
+cube_jitter: { radius: [0.45, 0.55], bearing_deg: 15.0, yaw_deg: 45.0, drop: 0.005 }  # 도킹 자세 panda_link0 기준 (P0 미션 분포)
+place: { radius: 0.50, clearance: 0.015, pre_up: 0.10 }  # 놓기 목표 = 도킹 자세 link0 앞 radius, 큐브 밑면 = 윗면 + clearance, 위 자세 = + pre_up
+carry_q: [0.0, -1.12, 0.0, -1.84, 0.0, 0.80, 0.741]  # 운반 자세 (logs/deliver/n3/choose_carry.py: 외형 여유 0.031 m, 큐브 밑면 0.939 m, READY 와 최대 0.462 rad)
+takeover: # 넘겨받기·쥠 확인 문턱 (N4a HOLD trace 20회, logs/deliver/n4a/hold_thresholds.py 로 정해 고정)
+  # 쥔 동안 손가락은 정책이 매 step 여닫아 0.0225 ↔ 0.0264 m 를 오가고 속도 중앙값 0.085 m/s 라 '정지' 조건은 0.05% 만 선다.
+  # 그래서 접촉 창 (쥔 step 0.5–99.5% ± 0.5 mm) 과 큐브–손끝 거리 (쥔 동안 최대 28.5 mm + 3 mm) 로 넘겨받는다
+  finger_lo: 0.0178  # [m] 손가락 관절 (반쪽) 접촉 창
+  finger_hi: 0.0266
+  finger_v: 1.0  # [m/s] 사실상 끔 (위 설명)
+  still_steps: 2  # 창 안 + 들림 + 거리 조건이 이만큼 이어지면 넘겨받는다
+  grip_max_dist: 0.040  # [m] 큐브 가운데 – 손끝 (넘겨받기·쥠 확인). 쥔 동안 최대 28.5 mm, soft 쥐기 운반 자세 최대 31.8 mm, 떨어지면 50 mm 넘음
+  grip_force: 20.0  # [N] 넘겨받은 뒤 손가락 힘 한계 (목표 0). 쥐기 탐침 p4: 200 N 0/5, 고정 2/5, 1 mm 조임 2/5, 20 N 5/5 (정책은 윗모서리를 얕게 집어 세게 조이면 빠진다)
+station: { takeover_timeout_s: 3.0, pick_timeout_s: 30.0, grip_s: 0.5, release_s: 0.5, retries: 1, min_gap: 0.03, pos_tol: 0.002, yaw_tol_deg: 0.1 }  # 도킹 허용치는 판정 기준 (5 mm·0.3°) 보다 조인다 (smoke 4.9 mm·0.29°)
+deliveries: # 차례 (큐브 번호 → 정거장)
+  - { cube: 0, to: ward_a }
+  - { cube: 1, to: ward_b }
+  - { cube: 2, to: ward_c }
+policy:
+  npz: ~/Jazzy/Isaac/logs/pick/policy/marker3_s1_model5997.npz  # 3안 마커 정책 seed 1 (pick_g2.yaml 과 같음)
+  steps: 359
+perception:
+  marker_detect: ~/Jazzy/Isaac/franka_mm_lab/source/franka_mm/franka_mm/perception_core/marker_detect.py
+  tag_dir: ~/Jazzy/Isaac/logs/pick/assets  # tag36h11_<id>.png (없으면 만든다)

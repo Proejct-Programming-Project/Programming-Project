@@ -1,0 +1,13 @@
+# 만든 컴퓨터의 환경과 저장소 commit (2026-12-13, 서버를 같게 세울 때 기준)
+os: Ubuntu 24.04.5 LTS (docker 컨테이너)
+gpu: NVIDIA GeForce RTX 4090, 595.99.02
+ros: jazzy, nav2-controller 1.3.13-1noble.20260921.031754, rmw 2.2.4-1noble.20260911.095700
+isaac sim: 6.1.0-rc.26+release.49347.2d230af4.gl
+python(system): Python 3.12.3
+
+# git 저장소 (경로 · 원격 · commit)
+Autoware/autoware  git@github.com:NEW_ORG/01-Issac_Autoware.git  -  -  변경 0
+Isaac/IsaacLab  git@github.com:NEW_ORG/02-IssacLab.git  -  -  변경 0
+Isaac/franka_mm_lab  git@github.com:NEW_ORG/03-IssacLab-Franka.git  -  -  변경 0
+Isaac/cyclo_lab  git@github.com:NEW_ORG/04-IssacLab-Omy.git  -  -  변경 0
+Autoware/autoware/src/launcher/autoware_launch  https://github.com/autowarefoundation/autoware_launch.git  f942598d44b5769353167c76b784323d5c14c8c7  0.52.0  변경 10

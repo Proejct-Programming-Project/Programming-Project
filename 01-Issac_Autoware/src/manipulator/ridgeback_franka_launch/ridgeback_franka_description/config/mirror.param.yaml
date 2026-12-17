@@ -1,0 +1,9 @@
+# Ridgeback 은 사이드 미러가 없으므로 미러 영역(점군 자르기용)은 0 이다.
+/**:
+  ros__parameters:
+    min_longitudinal_offset: 0.0
+    max_longitudinal_offset: 0.0
+    min_lateral_offset: 0.0
+    max_lateral_offset: 0.0
+    min_height_offset: 0.0
+    max_height_offset: 0.0

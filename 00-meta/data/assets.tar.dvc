@@ -1,0 +1,5 @@
+outs:
+- md5: 21f471b3928bea4499ff4061cf2df385
+  size: 4082298880
+  hash: md5
+  path: assets.tar

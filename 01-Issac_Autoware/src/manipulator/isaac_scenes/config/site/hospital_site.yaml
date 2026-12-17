@@ -1,0 +1,377 @@
+# 병원 부지 생성 설정 (make_site.py --config). 좌표 = 부지 좌표 = Isaac world [m], 1층 바닥 z=0. 2026-11-06 S1a 에서 잠금
+# 고리 꼭짓점은 건물 접면 탐침 (logs/site/1106_S1a/footprint.json) 의 남쪽 경계에서 정했다: 0.5 m 넓힌 mask 의 최소 y 는
+# x 105–145 에서 32.5 (포디움 33.0) → 북쪽 인도 바깥선 (중심 + 5.65) ≤ 30.5 → 중심 y 24.75 (0.25 m 격자). 동서는 E1 가운데
+# (192.19) 에 맞춰 x 135–249.5, 남쪽은 길이 350 m 가 되게 y −46.25. 길이 2·(114.5+71.0) − (8−2π)·12 = 350.4 m.
+building: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/hospital.usda
+floor_z: 0.152 # 건물 1층 바닥 원래 높이. 이만큼 내려 z=0
+out: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/hospital_site.usda # root (subLayers 만). 층 파일은 옆 site/ 폴더
+# 하늘 돔 회전: Kit 은 Z-up 장면에서 돌리지 않아야 수평선이 맞다 (11-06 원격 비교: 270·90° 는 서쪽에서 HDRI 땅이 벽처럼 선다)
+sky: { hdr: ~/Jazzy/Isaac/assets/sky/noon_grass.hdr, intensity: 1000, rotate_x: 0 }
+sun: { intensity: 2000, angle: 0.53, rotate: [35, 0, 30] }
+seed: 7
+
+entrance: { name: E1, x0: 184.92, x1: 199.45, y: 61.24 } # 주 출입구 (출입구 분석, 문 면 y)
+building_over:
+  deactivate: # 끌 건물 prim (부지 root 기준 경로)
+    - /World/Building/hospital/model/Model/Group4/Group504/Mesh472 # E1 앞 경사 포장면 (0 → −0.152). 광장 z=0 으로 바꾼다
+  retriangulate: all # 오목 면 다시 삼각분할. all 또는 메시 경로 목록 (시간이 모자라면 Mesh473 만)
+  doors: # 벽 면의 바닥 변에서 위로 판 문 [m, 부지 좌표]. at 을 지나는 면 하나를 고른다 (2026-11-06 사용자 결정: E1 → 로비 → 본관 홀)
+    - {name: lobby_north, mesh: /World/Building/hospital/model/Model/Group4/Group505/Mesh473/Mesh473, at: [192.2, 78.232, 1.0], width: 6.0, height: 3.0}
+
+road:
+  loop: # 도로 중심선 꼭짓점 [x, y, 필렛 반경], 반시계 (남서 → 남동 → 북동 → 북서)
+    - [135.0, -46.25, 12.0]
+    - [249.5, -46.25, 12.0]
+    - [249.5, 24.75, 12.0]
+    - [135.0, 24.75, 12.0]
+  min_radius: 9.5
+  sample: 0.25 # [m] 리본 표본 간격 (호 접점 포함)
+  lane_width: 3.5 # 차선 2개 → 차도 7.0
+  line: { width: 0.15, gap: 0.15, lift: 0.005 } # 중앙 노란 겹선·가장자리 흰 선, 노면 위 5 mm
+  curb: { width: 0.15, height: 0.15 }
+  sidewalk: { width: 2.0 } # 윗면 = 연석 높이
+  skirt: 0.25 # [m] 높이가 다른 가장자리 수직면 깊이 (z 0 아래로)
+  dropoff: { side: north, x0: 184.0, x1: 210.0 } # 북쪽 변 바깥 (건물 쪽) 의 연석·인도 없는 승하차 구간
+
+plaza: # 승하차장 → E1 광장 (z=0, 0.25 m 칸. 건물 바닥과 같은 높이인 칸은 뺀다)
+  cell: 0.25
+  polygon: # 반시계
+    - [184.0, 28.25]
+    - [210.0, 28.25]
+    - [210.0, 48.25]
+    - [205.1, 48.25]
+    - [205.1, 61.24]
+    - [187.5, 61.24]
+    - [187.5, 42.5]
+    - [184.0, 38.0]
+
+route: # 시험 경로: E1 앞 → 광장 남행 → 바깥 차선 반시계 한 바퀴 → 광장 북행 → E1 앞
+  start: [192.2, 57.0]
+  lane_offset: 1.75 # 도로 중심에서 바깥 (오른쪽) 차선 중심까지
+  turn_radius: 6.0 # 광장 ↔ 차선 연결 필렛
+  step: 0.05
+
+terrain:
+  extent: [-70.0, 320.0, -120.0, 190.0] # x0 x1 y0 y1
+  cell: 1.0
+  base: -0.03 # 보호 구역 높이 (노면보다 3 cm 아래)
+  flat: 10.0 # 보호 구역에서 이 거리 안은 평평
+  ramp: 25.0 # 그 뒤 이 거리 동안 완만하게 (smoothstep)
+  hill: { min: 1.0, max: 4.0, spacing: 35.0 } # 값 잡음 격자 간격
+  berm: { height: 4.9, width: 30.0 } # 부지 가장자리 둔덕
+  max_height: 4.95
+  max_slope_deg: 20.0
+  footprint: ~/Jazzy/Isaac/assets/cgtrader_hospital/usd/site/footprint.npz # 건물 mask (S1a 탐침, 없으면 make_site 가 만든다)
+
+scatter:
+  # size: 종별 크기 배율 (에셋 높이 White_Pine 2.35 m, Douglas_Fir 6.0 m, Scarlet_Oak 12.4 m → 약 7·12·12 m), scale: 무작위 배율
+  trees: { count: 200, spacing: 8.0, near: 70.0, species: { White_Pine: 0.45, Douglas_Fir: 0.35, Scarlet_Oak: 0.20 },
+           size: { White_Pine: 3.0, Douglas_Fir: 2.0, Scarlet_Oak: 1.0 }, scale: [0.8, 1.2] }
+  shrubs: { count: 120, spacing: 3.0, near: 40.0, species: { Barberry: 0.6, Switchgrass: 0.4 }, scale: [0.8, 1.3] }
+  exclude: { road_edge: 4.0, building: 6.0, plaza: 3.0, max_slope_deg: 15.0 }
+  lights: { spacing: 25.0, height: 6.0, arm: 1.5, offset: 1.5 } # 바깥 인도, 차도 가장자리에서 offset (기준 ≥ 1.5 m)
+  benches: { count: 4 }
+  performance: { max_frame_ms: 200, min_rtf: 0.5, fallback_trees: 120 }
+
+assets: # 받은 파일 (S3 경로 구조 그대로) 의 뿌리. 없으면 절차 생성·UsdPreviewSurface 로 대신
+  root: ~/Jazzy/Isaac/assets/site_lib
+  url: https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.1
+  trees: NVIDIA/Assets/Vegetation/Trees
+  shrubs: NVIDIA/Assets/Vegetation/Shrub
+  bench: NVIDIA/Assets/ArchVis/Residential/Furniture/Outdoors/Roxana/Roxana_DiningBench.usd
+  materials:
+    asphalt: [NVIDIA/Materials/Base/Natural/Asphalt.mdl, Asphalt]
+    concrete: [NVIDIA/Materials/vMaterials_2/Concrete/Concrete_Rough.mdl, Concrete_Rough]
+    paving: [NVIDIA/Materials/vMaterials_2/Ground/Paving_Stones.mdl, Paving_Stones]
+    grass: [NVIDIA/Materials/Base/Natural/Grass_Cut.mdl, Grass_Cut]
+  texture_scale: { asphalt: [0.5, 0.5], grass: [0.25, 0.25] } # OmniPBR 'Texture Tiling' (UV 는 미터) → 2 m·4 m 무늬
+
+captures: # 원격 캡처 시점 [eye, target]
+  overview: [[90.0, -160.0, 120.0], [190.0, 10.0, 0.0]]
+  dropoff: [[192.2, 8.0, 4.0], [192.2, 61.0, 3.0]]
+  corner: [[228.0, -72.0, 6.0], [249.5, -46.25, 0.0]]
+  hills: [[192.0, -25.0, 3.0], [192.0, -110.0, 4.0]]
+  driver: [[165.0, 26.5, 1.2], [130.0, 26.5, 1.0]]
+
+interior: # 건물 1층 실내 (2026-11-07 사용자 결정: 병동 서쪽·외래 동쪽 방, 3 m 벽·3 m 출입구, 배달 증명). sitegen/site_interior.py → site/interior.usda
+  assets: # 이름 → assets.url 아래 상대 경로 (site_assets.py 가 받는다, git 밖 site_lib)
+    reception: Isaac/Environments/Hospital/Props/SM_ReceptionDesk_01a.usd
+    reception_curved: NVIDIA/Assets/ArchVis/Commercial/Reception/Curved_Full.usd
+    bed: Isaac/Environments/Hospital/Props/SM_HospitalBed_01b.usd
+    bed2: Isaac/Environments/Hospital/Props/SM_HospitalBed_02d.usd
+    gurney: Isaac/Environments/Hospital/Props/SM_Gurney_01a.usd
+    wheelchair: Isaac/Environments/Hospital/Props/SM_WheelChair_01a.usd
+    bedside: Isaac/Environments/Hospital/Props/SM_BedSideTable_01b.usd
+    chair: Isaac/Environments/Hospital/Props/SM_Chair_01a.usd
+    chair2: Isaac/Environments/Hospital/Props/SM_Chair_02a.usd
+    desk: Isaac/Environments/Hospital/Props/SM_Desk_04a.usd
+    computer: Isaac/Environments/Hospital/Props/SM_Computer_02a.usd
+    med_cabinet: Isaac/Environments/Hospital/Props/SM_MedicalCabinet_01a.usd
+    med_shelf: Isaac/Environments/Hospital/Props/SM_MedShelf_01d.usd
+    supply_cabinet: Isaac/Environments/Hospital/Props/SM_SupplyCabinet_01c.usd
+    supply_cart: Isaac/Environments/Hospital/Props/SM_SupplyCart_01e.usd
+    supply_cart2: Isaac/Environments/Hospital/Props/SM_SupplyCart_02a.usd
+    gas_cart: Isaac/Environments/Hospital/Props/SM_GasCart_01b.usd
+    drinks: Isaac/Environments/Hospital/Props/SM_DrinksMachine.usd
+    water: Isaac/Environments/Hospital/Props/SM_WaterDispenser_01a.usd
+    trash: Isaac/Environments/Hospital/Props/SM_TrashCan.usd
+    wet_sign: Isaac/Environments/Hospital/Props/S_WetFloorSign.usd
+    pharmacy: Isaac/Environments/Hospital/Props/Pharmacy_Low.usd
+    waiting_bench: NVIDIA/Assets/ArchVis/Commercial/Seating/WaitingBench.usd
+    waiting: NVIDIA/Assets/ArchVis/Commercial/Seating/Waiting.usd
+  colors: # 에셋별 단색 (UsdPreviewSurface, strongerThanDescendants). S3 가 느려 병원 소품 MDL 텍스처를 받지 못해 직접 칠한다
+    reception: [0.80, 0.70, 0.55]
+    reception_curved: [0.75, 0.62, 0.48]
+    bed: [0.88, 0.89, 0.92]
+    bed2: [0.86, 0.88, 0.92]
+    gurney: [0.80, 0.84, 0.88]
+    wheelchair: [0.18, 0.26, 0.52]
+    bedside: [0.70, 0.55, 0.40]
+    chair: [0.20, 0.45, 0.50]
+    chair2: [0.25, 0.50, 0.58]
+    desk: [0.72, 0.58, 0.42]
+    computer: [0.15, 0.15, 0.17]
+    med_cabinet: [0.93, 0.93, 0.92]
+    med_shelf: [0.90, 0.91, 0.92]
+    supply_cabinet: [0.88, 0.90, 0.93]
+    supply_cart: [0.55, 0.72, 0.88]
+    supply_cart2: [0.55, 0.72, 0.88]
+    gas_cart: [0.25, 0.55, 0.35]
+    drinks: [0.15, 0.35, 0.70]
+    water: [0.85, 0.92, 0.98]
+    trash: [0.40, 0.42, 0.45]
+    wet_sign: [0.96, 0.80, 0.10]
+    pharmacy: [0.92, 0.92, 0.90]
+    waiting_bench: [0.30, 0.45, 0.62]
+    waiting: [0.30, 0.45, 0.62]
+  region: ~/Jazzy/Autoware/maps/hospital_site_freespace/freespace_masks.npz # 갈 수 있는 곳 (포장면) 마스크. 소품·커튼 발자국이 이 안이어야 한다
+  margin: 0.3 # [m] 로봇 길 검사 때 발자국을 키우는 값
+  wall: { h: 3.0, t: 0.15 } # 방 벽 높이·두께 [m]. 출입구는 문짝 없음
+  # 계획기가 전진만 해서 방 안 U턴은 곡률 기준 (validator 1.0 재현 0.9) 에 0.90–0.92 로 걸렸다 (11-07 시도 v2·v3). 그래서 배달하는 방은
+  # 출입구 두 개로 지나가게 한다: 병동 방은 복도 쪽 4 m 두 개 (들어가 가로질러 나감, 90° 회전만), 진료실·응급실은 같은 벽 3 m 두 개 (U자, 90° 두 번)
+  styles: # 구역별 벽·바닥 판 색
+    ward: { wall: [0.80, 0.90, 0.82], floor: [0.80, 0.88, 0.82] }
+    storage: { wall: [0.80, 0.90, 0.82], floor: [0.86, 0.85, 0.82] }
+    clinic: { wall: [0.80, 0.86, 0.94], floor: [0.80, 0.86, 0.92] }
+    pharmacy: { wall: [0.95, 0.91, 0.76], floor: [0.94, 0.90, 0.78] }
+    lab: { wall: [0.87, 0.84, 0.94], floor: [0.86, 0.84, 0.93] }
+    er: { wall: [0.96, 0.84, 0.84], floor: [0.94, 0.84, 0.84] }
+  walls: # 축에 나란한 벽 [from → to], doors [[가운데, 폭]]
+    # 병동 (서쪽 날개): 복도 y 69.75–76.25 양옆에 방, 서쪽 끝 x 104 는 닫는다
+    - { from: [104.0, 76.25], to: [152.0, 76.25], style: ward, doors: [[107.5, 4.0], [116.5, 4.0], [123.5, 4.0], [132.5, 4.0], [139.5, 4.0], [148.5, 4.0]] }
+    - { from: [104.0, 69.75], to: [152.0, 69.75], style: ward, doors: [[112.0, 3.0], [123.5, 4.0], [132.5, 4.0], [139.5, 4.0], [148.5, 4.0]] }
+    - { from: [104.0, 57.3], to: [104.0, 87.9], style: ward }
+    - { from: [120.0, 76.25], to: [120.0, 87.9], style: ward }
+    - { from: [136.0, 76.25], to: [136.0, 87.9], style: ward }
+    - { from: [152.0, 76.25], to: [152.0, 87.8], style: ward }
+    - { from: [120.0, 57.3], to: [120.0, 69.75], style: ward }
+    - { from: [136.0, 57.3], to: [136.0, 69.75], style: ward }
+    - { from: [152.0, 57.3], to: [152.0, 69.75], style: ward }
+    # 외래 (동쪽 홀): 진료실 1–3 (서쪽 벽 앞), 약국·검사실 (남쪽), 응급실 (동쪽)
+    - { from: [136.0, 87.8], to: [154.0, 87.8], style: clinic }
+    - { from: [154.0, 87.8], to: [154.0, 115.8], style: clinic, doors: [[90.35, 3.0], [94.55, 3.0], [99.675, 3.0], [103.875, 3.0], [109.025, 3.0], [113.225, 3.0]] }
+    - { from: [136.0, 97.1], to: [154.0, 97.1], style: clinic }
+    - { from: [136.0, 106.45], to: [154.0, 106.45], style: clinic }
+    - { from: [205.8, 80.0], to: [230.0, 80.0], style: pharmacy, doors: [[218.0, 3.0]] }
+    - { from: [230.0, 80.0], to: [252.6, 80.0], style: lab, doors: [[241.0, 3.0]] }
+    - { from: [205.8, 78.1], to: [205.8, 80.0], style: pharmacy }
+    - { from: [230.0, 61.3], to: [230.0, 80.0], style: lab }
+    - { from: [232.0, 88.0], to: [232.0, 115.8], style: er, doors: [[99.9, 3.0], [104.1, 3.0]] }
+    - { from: [232.0, 88.0], to: [252.6, 88.0], style: er }
+  rooms: # 바닥 색 판과 영상 이름표
+    - { name: 입원실 A, rect: [136.0, 152.0, 76.25, 87.8], style: ward }
+    - { name: 입원실 B, rect: [120.0, 136.0, 76.25, 87.8], style: ward }
+    - { name: 입원실 C, rect: [104.0, 120.0, 76.25, 87.8], style: ward }
+    - { name: 간호사실, rect: [136.0, 152.0, 57.5, 69.75], style: ward }
+    - { name: 처치실, rect: [120.0, 136.0, 57.5, 69.75], style: ward }
+    - { name: 창고, rect: [104.0, 120.0, 58.0, 69.75], style: storage }
+    - { name: 진료실 1, rect: [136.0, 154.0, 106.45, 115.8], style: clinic }
+    - { name: 진료실 2, rect: [136.0, 154.0, 97.1, 106.45], style: clinic }
+    - { name: 진료실 3, rect: [136.0, 154.0, 87.8, 97.1], style: clinic }
+    - { name: 약국, rect: [205.8, 230.0, 61.3, 80.0], style: pharmacy }
+    - { name: 검사실, rect: [230.0, 252.6, 61.3, 80.0], style: lab }
+    - { name: 응급실, rect: [232.0, 252.6, 88.0, 115.8], style: er }
+  labels: # 방이 아닌 열린 곳 이름표 (영상)
+    - { name: 로비, at: [192.2, 66.0] }
+    - { name: 접수·대기, at: [192.2, 100.0] }
+    - { name: 병동 복도, at: [128.0, 73.0] }
+    - { name: 병동 입구, at: [164.0, 78.0] }
+  clear: # 로봇 길. 실내 지점 (config/freespace/hospital_site_rooms.yaml places) 둘레와 그 사이 길
+    rects:
+      - [184.0, 201.0, 61.0, 116.5] # 통로 (E1·로비 문·E2)
+      - [156.0, 230.0, 86.0, 106.0] # 외래 가운데 (접수·외래 대기·외래 동쪽)
+      - [205.9, 232.0, 80.1, 88.0] # 약국·검사실 앞
+      - [104.1, 152.0, 69.9, 76.1] # 병동 복도
+      - [154.0, 176.5, 69.9, 87.7] # 병동 입구
+      - [105.5, 118.5, 76.4, 84.3] # 입원실 C 안 지나가는 길 (출입구 둘 사이)
+      - [121.5, 134.5, 76.4, 84.3] # 입원실 B
+      - [137.5, 150.5, 76.4, 84.3] # 입원실 A
+      - [121.5, 134.5, 63.3, 69.6] # 처치실
+      - [137.5, 150.5, 63.3, 69.6] # 간호사실
+      - [141.0, 153.9, 87.95, 96.95] # 진료실 3 (출입구 둘 사이 U자)
+      - [141.0, 153.9, 97.25, 106.3] # 진료실 2
+      - [141.0, 153.9, 106.6, 115.6] # 진료실 1
+      - [232.1, 245.0, 97.0, 107.0] # 응급실
+      - [217.5, 221.55, 69.0, 71.0] # 약국 도킹 통로 (지점 → 탁자 앞, 큐브 자리 ±0.6 m 옆으로, 탁자 여유 0.3 m 앞까지)
+      - [143.5, 144.5, 81.0, 84.5] # 입원실 A 도킹 통로 (지점 → 북쪽 탁자 앞)
+      - [127.5, 128.5, 81.0, 84.5] # 입원실 B 도킹 통로
+      - [111.5, 112.5, 81.0, 84.5] # 입원실 C 도킹 통로
+    circles: # 허브 반경 4–4.5, 방 안 지점 3.5 (전진만 U턴 자리)
+      - [192.2, 70.0, 4.5]
+      - [192.2, 92.0, 4.0]
+      - [166.0, 100.0, 4.0]
+      - [220.0, 100.0, 4.0]
+      - [164.0, 80.0, 4.0]
+      - [144.0, 81.0, 3.5]
+      - [128.0, 81.0, 3.5]
+      - [112.0, 81.0, 3.5]
+      - [144.0, 65.5, 3.5]
+      - [128.0, 65.5, 3.5]
+      - [145.0, 111.125, 3.5]
+      - [145.0, 101.775, 3.5]
+      - [145.0, 92.45, 3.5]
+      - [218.0, 70.0, 3.5]
+      - [241.0, 70.0, 3.5]
+      - [241.0, 102.0, 3.5]
+  scan_exclude: [[-11.0, 103.9, 56.0, 89.0]] # 닫은 서쪽 날개 (x < 104) 는 스캔하지 않는다
+  tables: # 배달 탁자 (2026-11-07 오후, 약국 → 입원실 운반). 다리 탁자 윗면 0.72 m = 학습 탁자. yaw = 탁자 안쪽 (로봇은 −yaw 쪽 앞변 앞)
+    - { name: 약국 탁자, station: pharmacy, center: [222.2, 70.0], yaw: 0, size: [0.6, 1.8, 0.72], color: [0.62, 0.55, 0.45] } # 앞변 x 221.9 (지점 원 + 여유 밖), 큐브 자리 옆 −0.6·0·+0.6
+    - { name: 입원실 A 탁자, station: ward_a, center: [144.0, 85.15], yaw: 90, size: [0.6, 0.8, 0.72], color: [0.80, 0.86, 0.92] } # 침대 사이 가운데 통로, 앞변 y 84.85
+    - { name: 입원실 B 탁자, station: ward_b, center: [128.0, 85.15], yaw: 90, size: [0.6, 0.8, 0.72], color: [0.80, 0.86, 0.92] }
+    - { name: 입원실 C 탁자, station: ward_c, center: [112.0, 85.15], yaw: 90, size: [0.6, 0.8, 0.72], color: [0.80, 0.86, 0.92] }
+  items:
+    # 로비 (x 176.7–205.7, y 62.4–78.2): 서쪽 대기 벤치 두 줄, 동쪽 안내 데스크
+    - { a: waiting_bench, from: [178.3, 64.6], step: [0.0, 2.0], n: 6, yaw: 90 }
+    - { a: waiting_bench, from: [181.6, 64.6], step: [0.0, 2.0], n: 6, yaw: 90 }
+    - { a: water, at: [183.2, 77.3] }
+    - { a: reception, at: [203.5, 70.0] }
+    - { a: trash, at: [204.9, 63.6] }
+    - { a: trash, at: [183.3, 63.3] }
+    # 병동 입구 남쪽 대기 (x 155–176, y 62–69.6)
+    - { a: waiting_bench, from: [156.5, 63.0], step: [2.0, 0.0], n: 9 }
+    - { a: waiting_bench, from: [156.5, 66.0], step: [2.0, 0.0], n: 9 }
+    - { a: water, at: [175.8, 62.5] }
+    - { a: trash, at: [175.8, 66.5] }
+    - { a: wheelchair, at: [174.8, 68.5] }
+    # 입원실 C·B·A (x0 = 104·120·136): 북쪽 벽에 침대 4개 (두 쌍, 쌍 사이 커튼은 partitions), 가운데 협탁 둘. 남쪽은 지나가는 길
+    - { a: bed, from: [106.3, 86.3], step: [16.0, 0.0], n: 3 }
+    - { a: bed, from: [109.7, 86.3], step: [16.0, 0.0], n: 3 }
+    - { a: bed, from: [114.3, 86.3], step: [16.0, 0.0], n: 3 }
+    - { a: bed, from: [117.7, 86.3], step: [16.0, 0.0], n: 3 }
+    - { a: bedside, from: [111.3, 87.2], step: [16.0, 0.0], n: 3 }
+    - { a: bedside, from: [112.7, 87.2], step: [16.0, 0.0], n: 3 }
+    # 간호사실 (x 136–152, y 57.5–69.75)
+    - { a: reception, at: [138.6, 61.2] }
+    - { a: desk, at: [148.0, 59.2] }
+    - { a: computer, at: [148.0, 59.2], z: 0.83 }
+    - { a: chair, at: [148.0, 60.0] }
+    - { a: med_cabinet, from: [146.5, 58.2], step: [1.0, 0.0], n: 2 }
+    - { a: supply_cart, at: [150.5, 60.0], yaw: 90 }
+    # 처치실 (x 120–136, y 57.5–69.75)
+    - { a: gurney, at: [121.6, 61.6], yaw: 90 }
+    - { a: gurney, at: [134.4, 61.6], yaw: 90 }
+    - { a: gas_cart, from: [121.0, 58.4], step: [1.0, 0.0], n: 2 }
+    - { a: med_cabinet, at: [125.5, 58.2] }
+    - { a: supply_cabinet, at: [131.0, 58.3], yaw: 90 }
+    - { a: bedside, at: [133.0, 58.3] }
+    # 창고 (x 104–120, y 58–69.75, 지점 없음)
+    - { a: supply_cabinet, from: [104.6, 60.5], step: [0.0, 1.7], n: 2 }
+    - { a: supply_cart, from: [108.0, 59.0], step: [2.0, 0.0], n: 2 }
+    - { a: supply_cart2, at: [117.5, 59.0] }
+    - { a: wet_sign, at: [114.5, 62.0] }
+    # 진료실 3·2·1 (x 136–154, 가운데 y 92.45·101.775·111.125, 문은 동쪽 x 154): 책상·컴퓨터·의사 의자·환자 의자·진찰 침대·약장·쓰레기통
+    - { a: desk, at: [138.6, 92.45], yaw: 90 }
+    - { a: desk, at: [138.6, 101.775], yaw: 90 }
+    - { a: desk, at: [138.6, 111.125], yaw: 90 }
+    - { a: computer, at: [138.6, 92.45], yaw: 90, z: 0.83 }
+    - { a: computer, at: [138.6, 101.775], yaw: 90, z: 0.83 }
+    - { a: computer, at: [138.6, 111.125], yaw: 90, z: 0.83 }
+    - { a: chair, at: [137.4, 92.45], yaw: 90 }
+    - { a: chair, at: [137.4, 101.775], yaw: 90 }
+    - { a: chair, at: [137.4, 111.125], yaw: 90 }
+    - { a: waiting, at: [139.9, 92.45], yaw: -90 }
+    - { a: waiting, at: [139.9, 101.775], yaw: -90 }
+    - { a: waiting, at: [139.9, 111.125], yaw: -90 }
+    - { a: bed2, at: [139.5, 95.85], yaw: 90 }
+    - { a: bed2, at: [139.5, 105.175], yaw: 90 }
+    - { a: bed2, at: [139.5, 114.525], yaw: 90 }
+    - { a: med_cabinet, at: [137.0, 88.45] }
+    - { a: med_cabinet, at: [137.0, 97.775] }
+    - { a: med_cabinet, at: [137.0, 107.125] }
+    - { a: trash, at: [137.0, 96.7] }
+    - { a: trash, at: [137.0, 106.025] }
+    - { a: trash, at: [137.0, 115.375] }
+    # 약국 (x 205.8–230, y 61.3–80, 문 218): 남쪽 벽 약장 줄, 카운터 두 무리 (가운데는 지점 자리), 대기 벤치
+    - { a: med_shelf, from: [207.0, 61.85], step: [1.0, 0.0], n: 22 }
+    - { a: pharmacy, from: [207.6, 65.2], step: [1.2, 0.0], n: 5 }
+    - { a: pharmacy, from: [223.6, 65.2], step: [1.2, 0.0], n: 5 }
+    - { a: waiting_bench, from: [207.0, 72.0], step: [0.0, 2.0], n: 2, yaw: 90 }
+    - { a: waiting_bench, from: [228.5, 72.0], step: [0.0, 2.0], n: 2, yaw: 90 }
+    - { a: wet_sign, at: [210.5, 77.5] }
+    # 검사실 (x 230–252.6, y 61.3–80, 문 241)
+    - { a: bed2, from: [251.2, 64.0], step: [0.0, 4.0], n: 4, yaw: 90 }
+    - { a: bedside, from: [251.9, 66.0], step: [0.0, 4.0], n: 3 }
+    - { a: gurney, at: [232.0, 66.0], yaw: 90 }
+    - { a: supply_cart, at: [232.2, 71.0], yaw: 90 }
+    - { a: desk, at: [234.0, 78.5] }
+    - { a: computer, at: [234.0, 78.5], z: 0.83 }
+    - { a: chair, at: [234.0, 77.6], yaw: 180 }
+    # 응급실 (x 232–252.6, y 88–115.8, 문 서쪽 y 102): 동쪽 벽 병상 6 + 커튼, 이동 침대, 가스 카트, 휠체어
+    - { a: bed, from: [251.2, 90.5], step: [0.0, 4.0], n: 6, yaw: 90 }
+    - { a: bedside, from: [251.9, 91.75], step: [0.0, 4.0], n: 6 }
+    - { a: gurney, at: [236.0, 92.0] }
+    - { a: gurney, at: [236.0, 112.0] }
+    - { a: gas_cart, at: [247.6, 90.5] }
+    - { a: gas_cart, at: [247.6, 106.5] }
+    - { a: wheelchair, at: [234.5, 114.5] }
+    # 접수·대기 (외래 가운데 북쪽, y 106.3–115.8): 접수 데스크, 남쪽을 보는 벤치, 자판기·정수기, 휠체어·카트
+    - { a: reception_curved, at: [179.5, 108.4] }
+    - { a: chair, at: [179.5, 110.0], yaw: 180 }
+    - { a: waiting_bench, from: [158.5, 111.8], step: [2.0, 0.0], n: 8, yaw: 180 }
+    - { a: waiting_bench, from: [158.5, 114.2], step: [2.0, 0.0], n: 8, yaw: 180 }
+    - { a: drinks, from: [176.0, 115.0], step: [1.0, 0.0], n: 2 }
+    - { a: water, at: [182.6, 115.4] }
+    - { a: trash, at: [183.3, 112.5] }
+    - { a: wheelchair, from: [203.0, 114.8], step: [1.3, 0.0], n: 4 }
+    - { a: supply_cart, from: [210.5, 115.2], step: [1.5, 0.0], n: 2 }
+    - { a: supply_cart2, at: [213.5, 115.3] }
+    - { a: waiting_bench, from: [216.0, 111.0], step: [2.0, 0.0], n: 7, yaw: 180 }
+    - { a: waiting_bench, from: [216.0, 113.5], step: [2.0, 0.0], n: 7, yaw: 180 }
+    - { a: drinks, at: [230.4, 115.0] }
+    - { a: wet_sign, at: [206.0, 108.5] }
+    - { a: chair2, from: [203.5, 108.0], step: [3.0, 0.0], n: 2 }
+  partitions: # 커튼 (충돌 없음, 옅은 하늘색 2.1 m)
+    # 입원실 C·B·A 침대 쌍 사이 (북쪽 벽에서 나온 칸막이)
+    - { box: [107.96, 108.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [115.96, 116.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [123.96, 124.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [131.96, 132.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [139.96, 140.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [147.96, 148.04, 84.9, 87.6], h: 2.1, color: [0.62, 0.78, 0.86] }
+    # 응급실 병상 사이
+    - { box: [246.5, 252.5, 92.46, 92.54], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [246.5, 252.5, 96.46, 96.54], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [246.5, 252.5, 100.46, 100.54], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [246.5, 252.5, 104.46, 104.54], h: 2.1, color: [0.62, 0.78, 0.86] }
+    - { box: [246.5, 252.5, 108.46, 108.54], h: 2.1, color: [0.62, 0.78, 0.86] }
+  lights: # 천장 RectLight 39개 (111개는 실시간 비율 1.0 → 0.62). 천장 높이는 메시 탐침 값 (서쪽 날개 6.1, 통로·로비 6.6, 동쪽 홀 10.7)
+    base: 600.0 # 천장 6 m 일 때 intensity (높으면 (z/6)² 배, 구역 gain 배). 병동은 3 m 벽으로 옆 방 빛이 막히고 남쪽 건물 벽이 짙어 gain 2.2 (gain 1 은 간호사실 46.6·처치실 54.2·복도 60.5·입원실 B 80.2)
+    color: [1.0, 0.96, 0.9]
+    zones:
+      - { rect: [176.7, 205.7, 62.4, 78.2], z: 6.4, spacing: 10.0, gain: 1.3 } # 로비 (gain 1 은 화면 밝기 83.5)
+      - { rect: [184.0, 204.0, 78.3, 115.8], z: 6.4, spacing: 14.0 } # 통로
+      - { rect: [154.0, 184.0, 87.8, 115.8], z: 10.5, spacing: 15.0 } # 외래 서쪽 열린 곳
+      - { rect: [136.0, 154.0, 106.45, 115.8], z: 10.5, spacing: 18.0 } # 진료실 1
+      - { rect: [136.0, 154.0, 97.1, 106.45], z: 10.5, spacing: 18.0 } # 진료실 2
+      - { rect: [136.0, 154.0, 87.8, 97.1], z: 10.5, spacing: 18.0 } # 진료실 3
+      - { rect: [204.0, 232.0, 80.0, 115.8], z: 10.5, spacing: 16.0 } # 외래 동쪽 열린 곳
+      - { rect: [205.8, 252.6, 61.3, 80.0], z: 10.5, spacing: 15.6 } # 약국·검사실
+      - { rect: [232.0, 252.6, 88.0, 115.8], z: 10.5, spacing: 14.0 } # 응급실
+      - { rect: [104.0, 120.0, 76.25, 87.8], z: 5.9, spacing: 16.0, gain: 2.2 } # 입원실 C
+      - { rect: [120.0, 136.0, 76.25, 87.8], z: 5.9, spacing: 16.0, gain: 2.2 } # 입원실 B
+      - { rect: [136.0, 152.0, 76.25, 87.8], z: 5.9, spacing: 16.0, gain: 2.2 } # 입원실 A
+      - { rect: [104.0, 120.0, 58.0, 69.75], z: 5.9, spacing: 16.0, gain: 3.0 } # 창고 (남쪽 건물 벽이 짙어 2.2 로는 간호사실 80.7)
+      - { rect: [120.0, 136.0, 57.5, 69.75], z: 5.9, spacing: 16.0, gain: 3.0 } # 처치실 (남쪽 건물 벽이 짙어 2.2 로는 간호사실 80.7)
+      - { rect: [136.0, 152.0, 57.5, 69.75], z: 5.9, spacing: 16.0, gain: 3.0 } # 간호사실 (남쪽 건물 벽이 짙어 2.2 로는 간호사실 80.7)
+      - { rect: [104.0, 152.0, 69.75, 76.25], z: 5.9, spacing: 12.0, gain: 2.2 } # 병동 복도
+      - { rect: [152.0, 176.6, 57.5, 87.8], z: 5.9, spacing: 14.0, gain: 2.2 } # 병동 입구

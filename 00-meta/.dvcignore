@@ -1,0 +1,10 @@
+# DVC 가 ~/Jazzy 전체 (실행 기록·Isaac Sim·Autoware build 수백 GB) 를 훑지 않게, 추적하는 자리 밖은 모두 무시한다
+# 주의: DVC 는 git 과 달리 '/Isaac/*' 가 그 안 깊은 파일까지 걸리고, '!/Isaac/' 처럼 폴더를 풀면 그 속도 다 풀린다.
+# 그래서 푼 바로 다음 줄에서 '/…/*' 로 다시 막고, 넣을 것만 다시 푼다
+/*
+!/data/
+!/data/**
+!/Isaac/
+/Isaac/*
+!/Isaac/*.dvc
+!/Isaac/isaac-sim-standalone-6.1.0-linux-x86_64.zip

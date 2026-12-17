@@ -1,0 +1,29 @@
+# v8 판 (2026-12-09 잡기 성능 강화, 계획 abstract-wondering-boot.md v8): pick_g2.yaml 의 사본에 정책만 v8 (v4d 접근 + 정해진 쥐기 넘겨받기) 로 바꾸고 손가락 힘을 20 N 으로 뒀다 (policy.finger_force, 장면 물리에서 70 N 은 파고든다). 기본 설정은 그대로 둔다
+# G2 홀 '가서 집기' 시나리오. 장면 앱 pick_scene.py 와 임무 노드 pick_mission 이 같이 읽는다 (좌표는 지도 = Isaac world)
+table:
+  center: [8.05, 6.16]        # [m] 탁자 중심. G2 정차 (8.05, 5.13, 90°) + 앞끝 0.48 + 틈 0.05 + 깊이/2 0.5
+  yaw_deg: 90.0               # 탁자 안쪽 방향 (로봇은 −yaw 쪽 앞변 앞에 선다)
+  size: [1.0, 1.6, 0.72]      # [m] 깊이 · 폭 · 높이 (학습 탁자와 같음, 윗면 0.72)
+  color: [0.62, 0.55, 0.45]
+  shape: legs                 # legs = 윗판 + 다리 4개 (A0 결정, 통짜는 지도에 없는 앞면이 NDT 종 편향 6.5 mm), solid = 학습과 같은 통짜
+  top: 0.04                   # [m] 윗판 두께 (legs)
+  leg: 0.05                   # [m] 다리 단면 한 변 (legs)
+  leg_inset: 0.03             # [m] 다리를 모서리에서 안쪽으로 (legs)
+stop:                         # 정차 자세 = pick_geometry.stop_pose_for
+  gap: 0.05                   # [m] 예상 실제 정차 틈 (앞변과 차체 가장 앞 모서리, 학습 정의 0.48 cos|ψ| + 0.3965 sin|ψ|). 큐브 배치·관절 뿌리 기준
+  goal_gap: 0.01              # [m] Autoware 목표 틈. Nav2 가 정답에서 4.1 cm 덜 가서 (A0) 실제 ≈ 0.05
+  lateral: 0.0
+  heading_deg: 0.0
+cube:                         # 시도마다 panda_link0 기준 반경·방위와 world yaw 를 무작위로 (P0 미션 분포)
+  radius: [0.45, 0.55]
+  bearing_deg: 15.0
+  yaw_deg: 45.0
+  drop: 0.005                 # [m] 탁자 윗면 + 반변 위에 이만큼 띄워 놓는다 (학습 리셋과 같음)
+policy:
+  npz: ~/Jazzy/Isaac/logs/pick/policy/v8_v4d_s1_model7995.npz  # 잡기 강화 v8 (2026-12-09, v4d 가중치가 접근하고 손끝–큐브 20 cm 안이면 정해진 동작이 쥐고 든다, npz 에 handoff_cfg·finger_gains 70 N 적힘)
+  gripper_hysteresis: 1.0  # v4b 이후 정책은 히스테리시스 그리퍼로 학습했다 (pick_policy.Gripper, npz 에도 적힘)
+  finger_force: 20.0  # [N] 장면 앱 손가락 effort (npz 의 70 N 을 덮는다). 장면 물리 (dt 1/60 s) 에서 70 N 으로 계속 닫으면 손가락이 큐브로 파고든다 (12-09 M9 배치 0/12, 0.3 s 에 48 → 35 mm). 사용자 결정 '장면만 20 N'
+  steps: 359                  # 정책 step 수 (물리 1/60 s 마다 한 번, 학습 평가 rollout 과 같은 360 − 1)
+perception:
+  marker_detect: ~/Jazzy/Isaac/franka_mm_lab/source/franka_mm/franka_mm/perception_core/marker_detect.py
+  tag_png: ~/Jazzy/Isaac/logs/pick/assets/tag36h11_0.png    # 없으면 marker_detect.tag_image(0, 40) 로 만든다

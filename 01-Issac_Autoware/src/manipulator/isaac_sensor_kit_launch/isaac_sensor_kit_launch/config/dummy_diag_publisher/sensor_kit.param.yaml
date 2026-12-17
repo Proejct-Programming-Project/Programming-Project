@@ -1,0 +1,15 @@
+# Isaac sensor kit 의 dummy 진단 덧씌우기. 공통 dummy 설정 (autoware_launch/config/system/diagnostics/dummy_diag_publisher.param.yaml)
+# 뒤에 읽힌다 (tier4_system_launch system.launch.xml 의 extra_config_file_sensor).
+# 이 kit 은 NDT 측위 모드에서만 쓴다. 실제 ndt_scan_matcher·ekf_localizer·localization_error_monitor 가 같은 이름의 진단을
+# 내므로 dummy 가 늘 OK 로 덮지 않게 끈다. is_active 는 required_diags.<이름>.is_active 문자열로 읽힌다
+# (autoware_dummy_diag_publisher dummy_diag_publisher_core.cpp loadRequiredDiags).
+# 키는 점 표기로 쓴다. 공통 파일이 같은 이름을 스칼라 (default) 로 두므로 {is_active: ...} 맵으로 덮으면 같은 이름이
+# 값이자 묶음이 되어 노드가 시작하자마자 죽는다 (2026-10-20 검증).
+# pose_twist_fusion 감시는 planning_simulation 에서 실제 노드가 뜨지 않으므로 dummy 그대로 둔다.
+---
+/**:
+  ros__parameters:
+    required_diags:
+      "ndt_scan_matcher: scan_matching_status.is_active": "false"
+      "localization_error_monitor: ellipse_error_status.is_active": "false"
+      "localization: ekf_localizer.is_active": "false"

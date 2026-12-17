@@ -1,0 +1,18 @@
+# 이 프로젝트의 코드 저장소 4개 (vcs import . < project.repos 로 ~/Jazzy 아래에 받는다, 비공개라 GitHub 에 SSH 키 등록 필요)
+repositories:
+  Autoware/autoware:
+    type: git
+    url: git@github.com:NEW_ORG/01-Issac_Autoware.git
+    version: main
+  Isaac/IsaacLab:
+    type: git
+    url: git@github.com:NEW_ORG/02-IssacLab.git
+    version: main
+  Isaac/franka_mm_lab:
+    type: git
+    url: git@github.com:NEW_ORG/03-IssacLab-Franka.git
+    version: main
+  Isaac/cyclo_lab:
+    type: git
+    url: git@github.com:NEW_ORG/04-IssacLab-Omy.git
+    version: main

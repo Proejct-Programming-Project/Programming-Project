@@ -1,0 +1,6 @@
+outs:
+- md5: 3aa93742de32dfff6f5062d734dfc0d9
+  size: 367790080
+  hash: md5
+  path: ppt.tar
+  remote: onedrive

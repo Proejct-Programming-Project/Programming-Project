@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ridgeback(+Franka) 차량 인터페이스 자리. Isaac 연동은 autoware_isaac_interface 가 맡으므로 비워 둔다 (Autoware 가 이 패키지를 찾기만 한다) -->
+<launch>
+  <arg name="vehicle_id" default="$(env VEHICLE_ID default)"/>
+  <arg name="raw_vehicle_cmd_converter_param_path" default=""/>
+  <arg name="initial_engage_state" default="false"/>
+</launch>

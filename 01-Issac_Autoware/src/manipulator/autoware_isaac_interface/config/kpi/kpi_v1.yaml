@@ -1,0 +1,96 @@
+# 정량지표 v1 정의서: 지표 ID·정의·목표·판정 규칙·측정 조건 (2026-12-06 사용자 결정, 결과 전에 고정, 미달이어도 바꾸지 않는다)
+# 판정은 autoware_isaac_interface.kpi_judge 가 한다. 아래 판정 값은 그 모듈 상수와 같아야 한다 (test/test_kpi_judge.py 가 확인)
+# 근거: ~/Jazzy/Isaac/context-notes.md '2026-12-06 정량지표 v1', 계획 ~/.claude/plans/abstract-wondering-boot.md
+version: v1
+fixed: 2026-12-06
+purpose:  # 사용자 결정 '둘 다'
+  system: 배달 임무 달성표 (보고·시연)
+  research: 결합 루프 지표 B1–B5 (논문)
+
+system:  # 층 1 — 배달 임무. 정답 측위·정답 자세 도킹·정답 큐브 자세 꺼내기라 정차 오차는 여기 안 들어간다
+  S1:
+    name: 임무 성공률 (물건 단위)
+    definition: >-
+      시나리오 계획 물건마다, 목적지 탁자에 놓였고 (place.placed) 놓기 오차가 place_tol_m 이하이며 그 판에 안전 사건 (S3) 이 없다.
+      MRM 은 시각을 물건에 나누지 않고 그 판 물건 모두를 실패로 센다 (보수적). 분모는 계획 물건 수다 (시작 실패로 기록이 비어도).
+    place_tol_m: 0.025  # 12-02 K4 판정 값 (장면의 placed 는 3 cm·10° 라 판정기가 따로 적용)
+    target: { ok: 57, n: 60 }  # 95%, 물건 60개 = 유효 20판 (사용자 결정)
+    ci: { method: clopper_pearson, conf: 0.95 }  # 양측, n 과 같이 보고. n 회 모두 성공이면 하한 0.025^(1/n) (60 → 94%)
+  S2:
+    name: 물건당 시간 (sim)
+    definition: >-
+      판 sim_s (첫 이벤트부터 마지막 이벤트까지) / 놓은 물건 수. 구간은 주행 (go → arrive), 집기·싣기·꺼내기·놓기·접기 ({op}_start → {op}_end),
+      rest (나머지, 팔 시작 조건 대기 등) 이다.
+    target: report  # 보고만 (판 중앙값·p95·구간 분해)
+  S3:
+    name: 안전 사건
+    definition: >-
+      MRM (autoware.log 의 goal_web 준비 줄 뒤 'NORMAL -> MRM_OPERATING' 수, 기동 때 한 번은 그 줄 전에 찍힌다),
+      떨어뜨림 (skip 사유에 drop_skips 가 들어감), FAULT (팔 동작 결과 사유가 fault_reasons 로 시작) 의 합.
+      충돌은 배달 장면에 감지 장치가 없어 v1 에서 재지 않는다.
+    drop_skips: [칸에서 빠짐, 꺼낸 뒤 놓침, 운반 중 떨어뜨림]  # deliver_mission skip 사유
+    fault_reasons: [회전 시간 초과, 탁자에 너무 가까움, 이동 시간 초과, 되접기 시간 초과]  # isaac_scenes/pick/station_fsm._fault
+    target: { events: 0 }
+
+research:  # 층 2 — 결합 루프 (정차 오차 → DR 재학습 → 성공 지도 S → 정차 목표). 이번에는 정의만 고정하고 재지 않는다 (현실 조건·R4·R5 단계)
+  B1:
+    status: defined
+    name: 정차 오차 분포 ε(p)
+    definition: 정차 목표별 로봇 프레임 오차의 평균 μ·공분산 Σ (NDT 측위, 실제 정차)
+    now: 종 편향 −4.8 ~ −5.5 cm 만 (Nav2 goal checker 0.05 m 안에서 멈춤), 목표별 분포 없음
+    target: 목표 5곳 × 30 정차, go/no-go (μ ≠ 0, 비등방)
+  B2:
+    status: defined
+    name: 실제 정차에서 집기 성공률 (NDT, 가서 집기)
+    now: 27/30 = 90% (10-25 옛 정책, 95% 구간 74–97%)
+    target: ≥ 95%, 100회 이상, Clopper-Pearson 95% 구간
+  B3:
+    status: defined
+    name: 실측 DR 대 지금 넓은 DR (yaw ±30°, 틈 0.03–0.10 m, 옆 ±0.10 m)
+    target: 같은 정차 분포에서 성공률 비열등 (−1%p 안) + 싣기·놓기 정밀도 개선, 신뢰구간으로
+  B4:
+    status: defined
+    name: 정차 목표 고르기 (E[S] 최대 대 명목·편향 보정)
+    target: 성공률 차이의 95% 구간이 0 위 (R4 기준, 목표당 30 정차 이상)
+  B5:
+    status: defined
+    name: 루프 수렴
+    target: 3회 안 목표 변화 ≤ 2 cm, 성공률 변화 ≤ 1%p (R5 기준)
+  ceiling_note: 정답 조건 집기 98.5–98.9% 에서는 차이가 안 난다. NDT·실제 정차 조건과 정밀도·떨림·여유 (φ) 로 잰다
+
+diagnostics:  # 층 3 — 지금 기준 그대로 (회귀 검사)
+  - drive_test 11/11 구간 도착 ≤ 0.10 m·2.5°, MRM 0
+  - 측위 횡 오차 p95
+  - YOLO 마스트 정지 recall ≥ 0.90
+  - 집기 떨림 (포화 ≤ 2%)
+  - 경로 K1–K5, 차로 C2
+
+rules:
+  valid_scene_rc: [0, 143]  # 정상 정리는 TERM 이라 143
+  invalid:  # 실행기 문제라 같은 seed 로 다시 돈다
+    - 장면 앱 준비 안 됨
+    - Autoware 지도 적재 안 됨
+    - goal_web 포트 충돌
+    - 장면 앱 rc 가 valid_scene_rc 밖 (rc 없음 포함)
+  invalid_rerun: 1  # 같은 seed 로 한 번
+  invalid_max: 3  # 무효가 이보다 많으면 멈추고 보고
+  mission_timeout_s: 3000  # 벽시계. 넘으면 임무 PGID 를 KILL 한다. 장면 앱이 정상 정리됐으면 유효하고 남은 물건은 실패다
+  campaign_seed_rule: seed 마다 첫 유효 판만 센다
+
+campaign:  # 기준선 (지금 HEAD 그대로)
+  scenario: isaac_scenes/config/deliver_basket_v4_verify.yaml
+  seeds: [1, 20]
+  seed_changes: 큐브 배치 (cube_jitter 범위) 와 집기 들기 목표 (학습 LiftGoalCommand 규칙). 코드·설정은 그대로
+  planner: omni
+  localization: ground_truth
+  dock: ground_truth
+  mast_record: false
+  app_record: false
+  port: 8093
+  domain: 77
+  policy: ~/Jazzy/Isaac/logs/pick/policy/v4d_s1_model7995.npz
+
+record:
+  readme: manipulator/README.md '정량지표 (v1)' 절
+  mlflow: { experiment: project-issac, project_tag: project-issac, runs: [kpi_v1/seed<i>, kpi_v1/campaign] }
+  hf: none  # 사용자 결정 2026-12-06 "올리진 말고". 좌표는 path·sha256

@@ -1,0 +1,73 @@
+# make_freespace_map 설계 입력: CGTrader 병원 부지 1층 (실내 + 바깥 도로·광장) 공간 제약 (parking_lot + hybrid A*) 지도. 경로의 ~ 는 도구가 펼친다
+# 2026-11-06 사용자 결정: 1층 실내 + 바깥 부지 한 지도, 전부 freespace (인도는 연석 때문에 제외), 로비 북쪽 벽 문 (make_site doors),
+# PCD 는 GT LiDAR (capture_pcd --waypoints, 정답 자세). 좌표 = Isaac world = Autoware map (1층 바닥 z=0)
+occupancy_pcd: ~/Jazzy/Autoware/maps/hospital_site_occ/occupancy.pcd  # isaac_scenes/sitegen/site_occupancy.py 충돌 형상 voxel (omap 규칙, 바닥 칸 z −0.05)
+lidar_pcd: ~/Jazzy/Autoware/maps/hospital_site_lidar/pointcloud_map_for_osm.pcd  # GT LiDAR 장애물 (벤치처럼 충돌 형상에 없는 인스턴스를 더 막는다)
+pointcloud_map: ~/Jazzy/Autoware/maps/hospital_site_lidar/pointcloud_map.pcd  # 측위 지도 (GT LiDAR, z ≤ 6.7 m = 1층만). 출력 폴더에 상대 symlink 로 건다
+out_dir: ~/Jazzy/Autoware/maps/hospital_site_freespace
+obstacle_z: [0.0, 1.8]  # make_lanelet_map OCC_OBSTACLE_Z 와 같다 (바닥 칸 −0.05 는 빠진다)
+lidar_obstacle_z: [0.1, 1.8]  # 연석 윗면 0.15 는 장애물, 차선 페인트 0.005 는 아니다
+surface: {pcd: ~/Jazzy/Autoware/maps/hospital_site_occ/surface.pcd, closing_kernel: 1, closing_iterations: 0}  # 갈 수 있는 곳 = 포장면 칸 (천장 규칙 대신, 칠하기가 정확해 닫힘 없음)
+region:
+  seed: [228.0, 26.5]  # 출발점
+  reach: 0.6  # 원판 반경 = 로봇 반폭 0.3965 + vehicle_shape_margin 0.4 / 2 (A* 2D 휴리스틱이 갈 수 있는 곳, astar_search.cpp:245)
+  exclude_boxes: []
+  must_exclude_points:  # 인도·잔디는 포장면이 아니고, 동남 박스·남쪽 별동은 바닥이지만 문이 없어 이어지지 않는다
+    sidewalk_north: [160.0, 29.4]
+    sidewalk_south: [192.0, -50.9]
+    grass_island: [192.0, 0.0]
+    grass_e2_outside: [192.0, 120.0]
+    se_box: [220.0, 55.0]
+    south_annex: [125.0, 45.0]
+costmap: {resolution: 0.2, length: 70.0}  # 패치한 costmap_generator.param.yaml 과 같아야 한다 (도구가 확인)
+inflate: 0.002  # 직사각형 변을 2 mm 키운다 (goal 이 두 직사각형 공유 변 위라 Autoware within 이 거짓이 되는 것을 막는다)
+dummy_lanelet: {id: 9100000, x: [190.0, 194.0], y: -10.0, width: 1.0}  # route 용 더미 road lanelet, 순환로 안 잔디 섬 (포장면 밖)
+road_lanes:  # 바깥 순환로 우측통행 (2026-12-06 사용자 결정, omni 계획기 차로 규칙). isaac_scenes 설정 site road 와 같은 값
+  loop: [[135.0, -46.25, 12.0], [249.5, -46.25, 12.0], [249.5, 24.75, 12.0], [135.0, 24.75, 12.0]]  # 중심선 [x, y, 필렛 반경], 반시계
+  lane_width: 3.5  # 차로 2개 (바깥 = 반시계, 안쪽 = 시계)
+limits:  # hospital_freespace.yaml 과 같은 값
+  goal_lanelet_distance_min: 3.0
+  stop_error_grid: {lon: [-0.3, 0.3, 0.1], lat: [-0.15, 0.15, 0.15], yaw_deg: [-5.0, 5.0, 2.5]}
+  clearance_lower_bound_min: 0.10
+  chain_curvature_signed_max: 0.9
+  e_plan_max_m: 0.25
+  e_plan_yaw_max_deg: 3.0
+  start_offset_lat_max_m: 0.10
+  window_spare_min: 1.0
+  narrow_passage_extra: 0.10
+  narrow_passage_half_length: 1.5
+perturbed_starts:  # hospital_freespace.yaml 과 같다 (goal 좌표계 종 m, 횡 m, yaw deg)
+  - [0.12, 0.0, 0.0]
+  - [0.12, 0.06, 2.5]
+  - [0.12, -0.06, -2.5]
+  - [0.0, 0.06, -2.5]
+  - [0.2, -0.06, 2.5]
+  - [-0.1, 0.0, 0.0]
+  - [0.12, 0.1, 0.0]
+  - [0.12, -0.1, 0.0]
+start: [228.0, 26.5, 180.0]  # [x, y, yaw deg] 북쪽 도로 바깥 차선, 서쪽으로
+goals:  # 구간마다 축 거리 30 m 이하 (A* 창 32.9 m). 도로 → 승하차장 → 광장 → E1 → 로비 → 문 → 홀 → 되돌아 나와 서쪽 도로
+  G1: {pose: [200.0, 26.5, 180.0], zone: dropoff}  # 승하차장 (턱 없음)
+  G2: {pose: [192.2, 45.0, 90.0], zone: plaza}  # 광장, E1 쪽으로
+  G3: {pose: [192.2, 70.0, 90.0], zone: lobby}  # E1 지나 로비
+  G4: {pose: [192.2, 92.0, 90.0], zone: hall}  # 로비 북쪽 문 지나 본관 홀
+  G5: {pose: [165.0, 100.0, 180.0], zone: hall}  # 홀 서쪽
+  G6: {pose: [195.0, 100.0, 0.0], zone: hall}  # 홀에서 돌아 동쪽
+  G7: {pose: [192.2, 70.0, -90.0], zone: lobby}  # 문 지나 로비로 나옴
+  G8: {pose: [192.2, 40.0, -90.0], zone: plaza}  # E1 지나 광장
+  G9: {pose: [170.0, 26.5, 180.0], zone: road}  # 승하차장에서 오른쪽으로 나가 바깥 차선
+  G10: {pose: [150.0, 26.5, 180.0], zone: road}
+  G11: {pose: [133.25, 5.0, -90.0], zone: road}  # 북서 모서리 지나 서쪽 도로
+route: [G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11]
+places:  # 목적지 웹 페이지 (goal_web) 의 지점. 축 거리 창 (32.9 m) 안 이웃끼리 A* 로 검사해 잇는다 (place_graph, check_places)
+  # headings 는 도착 방향 후보 (없으면 동서남북). 차도 위 지점은 차도 방향 둘만 둔다 (모서리를 비스듬히 건너는 링크가 연석을 보고 서지 않게)
+  - {name: 출발점, xy: [228.0, 26.5], headings: [0, 180]}  # spawn 자리
+  - {name: 승하차장, xy: [200.0, 26.5]}  # G1
+  - {name: 광장, xy: [192.2, 45.0]}  # G2
+  - {name: 로비, xy: [192.2, 70.0]}  # G3·G7
+  - {name: 홀 입구, xy: [192.2, 92.0]}  # G4 (로비 북쪽 문 너머)
+  - {name: 홀 서쪽, xy: [165.0, 100.0]}  # G5
+  - {name: 도로 북쪽, xy: [170.0, 26.5], headings: [0, 180]}  # G9
+  - {name: 도로 북서, xy: [150.0, 26.5], headings: [0, 180]}  # G10
+  - {name: 도로 서쪽, xy: [133.25, 5.0], headings: [90, -90]}  # G11
+  - {name: 홀 동쪽, xy: [220.0, 100.0]}  # 새 자리 (홀 동쪽 넓은 곳)

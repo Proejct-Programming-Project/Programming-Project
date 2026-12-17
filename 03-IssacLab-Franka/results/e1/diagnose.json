@@ -1,0 +1,239 @@
+{
+ "task": "FrankaMM-Lift-Ridgeback-GT-v0",
+ "seed": 101,
+ "num_envs": 4096,
+ "checkpoints": {
+  "s3_it300": {
+   "success": 0.71875,
+   "fail_n": 1152,
+   "kinds": {
+    "pushed_off": 11,
+    "dropped_after_lift": 958,
+    "lifted_goal_high": 1,
+    "lifted_goal_low": 6,
+    "lifted_goal_side": 139,
+    "lifted_goal_near": 36,
+    "no_lift_reached": 1,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.1725524514913559,
+   "z_max_median_dropped_after_lift_m": 0.38354063034057617,
+   "goal_dz_median_lifted_fail_m": -0.016546428203582764,
+   "goal_dxy_median_lifted_fail_m": 0.05732527747750282,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.70071941614151,
+    "[0.45,0.52)": 0.7174392938613892,
+    "[0.52,0.6)": 0.7257590293884277
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 39,
+    "[0.45,0.52)": 69,
+    "[0.52,0.6)": 74
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_20-03-59_rb_gt_s3/model_300.pt"
+  },
+  "s3_it500": {
+   "success": 0.827880859375,
+   "fail_n": 705,
+   "kinds": {
+    "pushed_off": 2,
+    "dropped_after_lift": 494,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 8,
+    "lifted_goal_side": 168,
+    "lifted_goal_near": 33,
+    "no_lift_reached": 0,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.16892261803150177,
+   "z_max_median_dropped_after_lift_m": 0.3712853193283081,
+   "goal_dz_median_lifted_fail_m": -0.010355353355407715,
+   "goal_dxy_median_lifted_fail_m": 0.05601326748728752,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.7822299599647522,
+    "[0.45,0.52)": 0.8415988087654114,
+    "[0.52,0.6)": 0.8314140439033508
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 47,
+    "[0.45,0.52)": 55,
+    "[0.52,0.6)": 107
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_20-03-59_rb_gt_s3/model_500.pt"
+  },
+  "s3_it1000": {
+   "success": 0.869140625,
+   "fail_n": 536,
+   "kinds": {
+    "pushed_off": 2,
+    "dropped_after_lift": 388,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 2,
+    "lifted_goal_side": 118,
+    "lifted_goal_near": 26,
+    "no_lift_reached": 0,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.24044634401798248,
+   "z_max_median_dropped_after_lift_m": 0.4268122911453247,
+   "goal_dz_median_lifted_fail_m": -0.009929895401000977,
+   "goal_dxy_median_lifted_fail_m": 0.05519822612404823,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.8335974812507629,
+    "[0.45,0.52)": 0.8679940700531006,
+    "[0.52,0.6)": 0.8805121183395386
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 35,
+    "[0.45,0.52)": 52,
+    "[0.52,0.6)": 59
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_20-03-59_rb_gt_s3/model_1000.pt"
+  },
+  "s3_it2999": {
+   "success": 0.937255859375,
+   "fail_n": 257,
+   "kinds": {
+    "pushed_off": 2,
+    "dropped_after_lift": 54,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 5,
+    "lifted_goal_side": 164,
+    "lifted_goal_near": 32,
+    "no_lift_reached": 0,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.18266570568084717,
+   "z_max_median_dropped_after_lift_m": 0.2815103530883789,
+   "goal_dz_median_lifted_fail_m": -0.0074852705001831055,
+   "goal_dxy_median_lifted_fail_m": 0.05439142510294914,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.8684210777282715,
+    "[0.45,0.52)": 0.9236977100372314,
+    "[0.52,0.6)": 0.9656471014022827
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 72,
+    "[0.45,0.52)": 84,
+    "[0.52,0.6)": 45
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_20-03-59_rb_gt_s3/model_2999.pt"
+  },
+  "s3_anneal": {
+   "success": 0.9560546875,
+   "fail_n": 180,
+   "kinds": {
+    "pushed_off": 2,
+    "dropped_after_lift": 44,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 4,
+    "lifted_goal_side": 114,
+    "lifted_goal_near": 16,
+    "no_lift_reached": 0,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.11387665569782257,
+   "z_max_median_dropped_after_lift_m": 0.2900080680847168,
+   "goal_dz_median_lifted_fail_m": -0.006865084171295166,
+   "goal_dxy_median_lifted_fail_m": 0.055185843259096146,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.885761559009552,
+    "[0.45,0.52)": 0.957756757736206,
+    "[0.52,0.6)": 0.9749881625175476
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 61,
+    "[0.45,0.52)": 45,
+    "[0.52,0.6)": 28
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-25_00-39-56_rb_gt_s3/model_3998.pt"
+  },
+  "s1_it300": {
+   "success": 0.752685546875,
+   "fail_n": 1013,
+   "kinds": {
+    "pushed_off": 10,
+    "dropped_after_lift": 180,
+    "lifted_goal_high": 43,
+    "lifted_goal_low": 27,
+    "lifted_goal_side": 612,
+    "lifted_goal_near": 137,
+    "no_lift_reached": 3,
+    "no_lift_not_reached": 1
+   },
+   "push_max_median_failed_m": 0.20387260615825653,
+   "z_max_median_dropped_after_lift_m": 0.2978900671005249,
+   "goal_dz_median_lifted_fail_m": -0.012911021709442139,
+   "goal_dxy_median_lifted_fail_m": 0.057060323655605316,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.7329093813896179,
+    "[0.45,0.52)": 0.7699633836746216,
+    "[0.52,0.6)": 0.7473834156990051
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 139,
+    "[0.45,0.52)": 244,
+    "[0.52,0.6)": 436
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_17-54-36_rb_gt_s1/model_300.pt"
+  },
+  "s1_it2999": {
+   "success": 0.99462890625,
+   "fail_n": 22,
+   "kinds": {
+    "pushed_off": 6,
+    "dropped_after_lift": 14,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 0,
+    "lifted_goal_side": 2,
+    "lifted_goal_near": 0,
+    "no_lift_reached": 0,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.22148175537586212,
+   "z_max_median_dropped_after_lift_m": 0.07294994592666626,
+   "goal_dz_median_lifted_fail_m": -0.03927302360534668,
+   "goal_dxy_median_lifted_fail_m": 0.07344599068164825,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.9927140474319458,
+    "[0.45,0.52)": 0.9925761222839355,
+    "[0.52,0.6)": 0.996363639831543
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 1,
+    "[0.45,0.52)": 1,
+    "[0.52,0.6)": 0
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_17-54-36_rb_gt_s1/model_2999.pt"
+  },
+  "s1_anneal": {
+   "success": 0.99267578125,
+   "fail_n": 30,
+   "kinds": {
+    "pushed_off": 6,
+    "dropped_after_lift": 19,
+    "lifted_goal_high": 0,
+    "lifted_goal_low": 2,
+    "lifted_goal_side": 1,
+    "lifted_goal_near": 1,
+    "no_lift_reached": 1,
+    "no_lift_not_reached": 0
+   },
+   "push_max_median_failed_m": 0.25642749667167664,
+   "z_max_median_dropped_after_lift_m": 0.10400325059890747,
+   "goal_dz_median_lifted_fail_m": -0.057478487491607666,
+   "goal_dxy_median_lifted_fail_m": 0.04978328198194504,
+   "success_by_radius": {
+    "[0.38,0.45)": 0.9928315281867981,
+    "[0.45,0.52)": 0.9911110997200012,
+    "[0.52,0.6)": 0.9936015009880066
+   },
+   "lifted_fail_by_radius": {
+    "[0.38,0.45)": 1,
+    "[0.45,0.52)": 0,
+    "[0.52,0.6)": 3
+   },
+   "checkpoint": "logs/rsl_rl/lift_ridgeback_gt/2026-10-24_23-41-06_rb_gt_s1/model_3998.pt"
+  }
+ }
+}

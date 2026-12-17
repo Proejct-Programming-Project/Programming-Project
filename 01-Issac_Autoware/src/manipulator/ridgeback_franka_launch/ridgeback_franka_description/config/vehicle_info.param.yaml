@@ -1,0 +1,14 @@
+# Isaac Ridgeback(+Franka) 를 Autoware 차량으로 보이게 하는 치수 (M1 값). 실제 바퀴는 메카넘이고 아래 바퀴 값은 가상 Ackermann 용이다.
+# footprint 0.96 x 0.793 m 가 base_link 중심에 오도록 overhang 을 정했다 (front 0.08 + wheel_base 0.40 + rear 0.48 = 0.96).
+/**:
+  ros__parameters:
+    wheel_radius: 0.0759 # Ridgeback 바퀴 반지름
+    wheel_width: 0.08
+    wheel_base: 0.40 # 가상 Ackermann 축거. 최소 회전 반경 0.40 / tan(0.70) = 0.48 m
+    wheel_tread: 0.60
+    front_overhang: 0.08
+    rear_overhang: 0.48
+    left_overhang: 0.0965 # 0.60 + 2 x 0.0965 = 0.793 m
+    right_overhang: 0.0965
+    vehicle_height: 1.30 # 팔을 접은 Franka 포함
+    max_steer_angle: 0.70 # [rad] 가상 조향 한계

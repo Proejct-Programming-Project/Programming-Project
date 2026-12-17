@@ -1,0 +1,9 @@
+# Python
+**/*.egg-info/
+**/__pycache__/
+**/*.pyc
+
+# 실행 결과 (로그·체크포인트·영상은 저장소에 넣지 않는다)
+logs/
+outputs/
+**/*.mp4
